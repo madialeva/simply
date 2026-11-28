@@ -50,7 +50,7 @@ Cada fase se reparte en varios cambios de OpenSpec, y los criterios de su hito s
 | RAM | 64 GB; lectura medida de 27 GB/s con un hilo y 36,5 GB/s con 12 |
 | GPU | NVIDIA GeForce RTX 3050 Laptop: Ampere (`sm_86`), 16 multiprocesadores, L2 de 1,5 MiB |
 | VRAM | 4 GiB nominales y 3,68 GiB visibles para CUDA; pico teórico de 188 GB/s y lectura medida de 184 GB/s |
-| Software | .NET SDK 10.0.301; CUDA 13.3 con `nvcc`, cuBLAS, `nsys` y `ncu` |
+| Software | .NET SDK 10.0.404; CUDA 13.3 con `nvcc`, cuBLAS, `nsys` y `ncu` |
 
 La lectura de RAM se midió sumando un búfer de 1 GiB con `TensorPrimitives.Sum`, repartido entre hilos dedicados. La de VRAM, con un kernel que lee 512 MiB en palabras de 16 bytes. Repetir ambas mediciones es el primer ejercicio de la Fase 0.
 
