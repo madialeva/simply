@@ -78,6 +78,18 @@ dotnet run --project tests/Simply.Core.Tests -- --list-tests
 dotnet run --project tests/Simply.Core.Tests -- --filter-class Simply.Core.Tests.EngineInfoTests
 ```
 
+## Build from source
+
+Simply is not distributed as binaries: like llama.cpp, you clone the repository and build it on your own machine. The .NET JIT compiles for the CPU the tool runs on, so there is nothing to tune for your processor. From Phase 3 on, the build also compiles the CUDA kernels for your GPU, and builds `simply` for the CPU only when the CUDA Toolkit is missing.
+
+To use `simply` from any directory, publish it to a folder in your `PATH`:
+
+```bash
+dotnet publish src/Simply.Cli -c Release -o ~/.local/share/simply
+export PATH="$HOME/.local/share/simply:$PATH"
+simply --help
+```
+
 ## Repository layout
 
 ```text

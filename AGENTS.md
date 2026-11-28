@@ -13,7 +13,9 @@ tokenización y la gestión de memoria sin pausas de recolector de basura
 `libcublas.so`, CUDA Driver API `libcuda.so` y kernels `.cu` propios compilados
 con `nvcc` a `.ptx` / `.cubin`) para la aceleración por hardware en GPU. No
 añadir rutas de código, condicionales ni *workarounds* para Windows, macOS u
-otras versiones de .NET o CUDA.
+otras versiones de .NET o CUDA. Simply se usa como llama.cpp: quien quiera
+ejecutarlo clona el repositorio y lo compila en su máquina; no se generan
+binarios distribuibles.
 
 La hoja de ruta técnica, con los conceptos, los pasos y los hitos de
 verificación de cada fase, está en `docs/engine-inferencia-roadmap.md`. Organiza
