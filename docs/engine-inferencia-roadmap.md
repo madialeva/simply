@@ -34,6 +34,7 @@ Cada fase se reparte en varios cambios de OpenSpec, y los criterios de su hito s
 3. **Cero alojamientos por token.** Cargar el modelo puede crear `string`, diccionarios y objetos. El bucle de generación no aloja nada en el *heap* gestionado, y un test lo comprueba midiendo `GC.GetAllocatedBytesForCurrentThread()` (o `GC.GetTotalAllocatedBytes()` si hay varios hilos) alrededor de varios pasos.
 4. **Medir contra el techo físico.** Generar un token lee todos los pesos una vez, así que la velocidad de decodificación la limita el ancho de banda de la memoria, no la capacidad de cálculo. Cada medición de tokens/s va acompañada de los GB/s efectivos y del porcentaje del techo.
 5. **Interop explícita.** Las llamadas nativas usan siempre `[LibraryImport]`. `[SuppressGCTransition]` se reserva para funciones triviales, de menos de 1 µs y sin bloqueos, en las que una medición demuestre que compensa. En CUDA no compensa: un `cuLaunchKernel` cuesta 1,7 µs con o sin el atributo, y en una llamada que bloquea dejaría esperando al GC de todo el proceso.
+6. **Se compila desde el código.** Como llama.cpp, Simply no se distribuye como binario: quien quiera usarlo clona el repositorio y lo compila en su máquina. Las herramientas ya lo ponen fácil: la JIT de .NET genera código para la CPU real al arrancar, sin un equivalente del `-march=native` de llama.cpp, y `nvcc -arch=native` compila los kernels para la GPU local (comprobado). Además, así no hay que empaquetar cuBLAS, que ocupa 572 MB entre `libcublas.so` y `libcublasLt.so` (comprobado).
 
 ## Dependencias
 
@@ -374,6 +375,7 @@ Los detalles que deciden si el resultado coincide:
 
 - **Bastan el Driver API (`libcuda.so`) y cuBLAS (`libcublas.so`).** `libcublas.so` no depende de `libcudart.so`, y [`ejemplos/GpuGemvRecipes`](ejemplos/GpuGemvRecipes/Program.cs) reserva memoria con el Driver API y llama a cuBLAS sin tocar `libcudart` (comprobado).
 - **Símbolos versionados.** `cuda.h` redefine 141 nombres, como `cuMemAlloc` → `cuMemAlloc_v2`, y el `EntryPoint` debe llevar el nombre real. La lista está en el apéndice B de la revisión; el flujo completo de un lanzamiento, en [`ejemplos/GpuKernelLaunch`](ejemplos/GpuKernelLaunch/Program.cs).
+- **Bibliotecas por su nombre con versión.** El driver instala `libcuda.so.1` y el toolkit, `libcublas.so.13`. Los nombres sin versión (`libcuda.so`, `libcublas.so`) son enlaces que suelen venir con los paquetes de desarrollo y pueden faltar en otra máquina (*sin verificar*; en esta existen los dos). Enlaza con el nombre versionado.
 - **El contexto es estado por hilo.** Usa un hilo dedicado a la GPU, o llama a `cuCtxSetCurrent` en cada hilo que use CUDA.
 - **Comprueba cada código de retorno.** Los errores de un kernel aparecen en la siguiente llamada que sincroniza.
 
@@ -409,7 +411,7 @@ Acumular en FP16 multiplica el error por siete. No existe `cublasHgemv`: el GEMV
 ### 3.4 Kernels propios para el resto
 
 - **Qué escribir:** RMSNorm, RoPE, la atención (puntuaciones, softmax y suma ponderada), la activación `SiLU(gate) ⊙ up`, la suma residual, la lectura de filas de embeddings y la suma de *biases*.
-- **Cómo compilarlos:** `nvcc -cubin -arch=sm_86` genera código máquina para esta GPU, que el driver carga sin compilar (comprobado). Con PTX el código es portable, pero el driver lo compila al cargarlo: 11–27 ms la primera vez y después desde su caché (comprobado). Un *target* de MSBuild en `eng/` puede compilar `src/Simply.Kernels/*.cu` y dejar el resultado junto al ejecutable.
+- **Cómo compilarlos:** `nvcc -cubin -arch=native` genera código máquina para la GPU de la máquina que compila (aquí, `sm_86`), y el driver lo carga sin compilar (comprobado). Con PTX el código es portable, pero el driver lo compila al cargarlo: 11–27 ms la primera vez y después desde su caché (comprobado). Un *target* de MSBuild en `eng/` puede compilar `src/Simply.Kernels/*.cu` para la GPU local y dejar el resultado junto al ejecutable. Si no encuentra `nvcc`, el *target* se salta y `simply` queda solo para CPU, como llama.cpp sin `GGML_CUDA`.
 - **Primer experimento:** los productos de matrices en cuBLAS y el resto en CPU, copiando por PCIe. Mide cuánto cuesta: es la forma más directa de ver por qué todo el paso hacia delante tiene que vivir en la GPU. Después, pasa todo a la GPU.
 
 ### 3.5 El coste de lanzar kernels
@@ -421,10 +423,12 @@ Cada `cuLaunchKernel` cuesta unos 1,7 µs de CPU (comprobado). Con unos 450 lanz
 - [ ] Los logits en GPU tienen un error relativo L2 menor que 1e-3 frente a la referencia en CPU (orientativo), y la generación *greedy* coincide salvo en casi empates.
 - [ ] La decodificación supera los 100 tokens/s, el 54 % del techo de 186, comparada con `llama-bench` en la misma GPU.
 - [ ] Una traza de `nsys` muestra que dentro del bucle solo cruza el PCIe lo imprescindible.
+- [ ] Un clon limpio compila sin el toolkit de CUDA, solo para CPU, y con él compila los kernels para la GPU local, que `simply` encuentra junto a su ejecutable.
 
 **Trampas.**
 
 - Enlazar el símbolo sin versión.
+- Depender de `libcublas.so` sin versión o de rutas del repositorio para encontrar los kernels.
 - Llamar a CUDA desde un hilo sin contexto.
 - Olvidar el orden por columnas.
 - Acumular en FP16.
