@@ -31,11 +31,15 @@ Las suites SHALL ejecutarse dentro del proceso de `simply`, sin generar ni compi
 - **THEN** la suite se completa y el proceso termina con código de salida `0`
 
 ### Requirement: Optimized builds only
-`simply bench` MUST NOT medir código compilado sin optimizaciones: si la herramienta o el código medido no están optimizados, SHALL explicar que hace falta una compilación Release y terminar con un código de salida distinto de `0`.
+`simply bench` MUST NOT medir código compilado sin optimizaciones: si la herramienta o el código medido no están optimizados, SHALL explicar, antes de medir nada, que hace falta una compilación Release y terminar con un código de salida distinto de `0`. Esa indicación MUST NOT darse cuando la suite falla por otro motivo.
 
 #### Scenario: Debug build
 - **WHEN** se ejecuta `dotnet run --project src/Simply.Cli -- bench memory` con la configuración Debug
-- **THEN** la salida indica que el código no está optimizado y que debe compilarse en Release, no se informa de ninguna medición, y el proceso termina con un código de salida distinto de `0`
+- **THEN** la salida indica qué ensamblados no están optimizados y que debe compilarse en Release, no se informa de ninguna medición, y el proceso termina con un código de salida distinto de `0`
+
+#### Scenario: Suite rejected for another reason
+- **WHEN** una suite compilada con optimizaciones no supera la validación previa a la medición, por ejemplo porque el recorte de NativeAOT eliminó los atributos de sus benchmarks
+- **THEN** la salida remite a los errores de validación sin pedir una compilación Release, y el proceso termina con un código de salida distinto de `0`
 
 ### Requirement: Quick mode
 Cada suite SHALL aceptar la opción `--quick`, que reduce el número de iteraciones para obtener una estimación rápida a costa de un margen de error mayor.
