@@ -9,4 +9,8 @@
     <ProjectReference Include="..\Simply.Core\Simply.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Simply.Cli.Tests" />
+  </ItemGroup>
+
 </Project>
