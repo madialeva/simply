@@ -229,9 +229,22 @@ demanda (`workflow_dispatch`), **nunca** en el `push` posterior al hacer merge
 sobre `develop/vX.Y.Z`. El workflow (`.github/workflows/ci.yml`) comprueba la
 versión, el formato, la compilación sin avisos, los tests (con las
 instrucciones SIMD del *runner* y con AVX2 desactivado) y las specs de
-OpenSpec, y resume el resultado en el check `CI result`. Fija la versión de la
-CLI de OpenSpec: cuando se actualiza la local, se actualiza también la del
-workflow.
+OpenSpec, y resume el resultado en el check `CI result`. La versión de la CLI
+de OpenSpec que usa el CI se fija en `eng/openspec/package.json`, con su
+*lockfile*, y `eng/check-openspec-version.sh` comprueba que la CLI local
+coincide con ella y explica cómo alinearlas.
+
+Las dependencias se actualizan con PR de Dependabot (`.github/dependabot.yml`):
+uno por ecosistema y semana (acciones de GitHub, SDK de `global.json`,
+paquetes NuGet y la CLI de OpenSpec de `eng/openspec/`), con 7 días de espera
+desde que se publica cada versión. Esos PR no siguen el ciclo de abajo: no
+llevan issue, cambio de OpenSpec ni prefijo `[is<n>]`, y se fusionan con
+*merge commit* cuando `CI result` pasa. Después de fusionar uno del SDK hay
+que instalar el SDK nuevo, porque `global.json` exige como mínimo esa versión;
+después de uno de OpenSpec, ejecutar `eng/check-openspec-version.sh`, alinear
+la CLI global y ejecutar `openspec update`. Las acciones se referencian por su
+versión mayor (`@v7`), sin fijar SHA, para que las alertas de Dependabot las
+cubran.
 
 Cada cambio de OpenSpec se sigue en GitHub con este ciclo:
 

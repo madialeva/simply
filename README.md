@@ -37,7 +37,7 @@ The reference model is [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2
 | Reference | llama.cpp (`llama-tokenize`, `llama-eval-callback`, `llama-perplexity`, `llama-bench`) | Oracle for tokens, intermediate tensors, perplexity and speed; never a dependency |
 | Build | .NET SDK and test runner set in `global.json`, `Simply.slnx`, Central Package Management, `Directory.Build.props`, `.editorconfig` with analyzers | Reproducible builds with warnings treated as errors |
 | Specs | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Spec-driven changes, stored in `openspec/` |
-| Project management | GitHub issues, milestones, Projects and pull requests; GitHub Actions | Planning, review, and continuous integration on every pull request |
+| Project management | GitHub issues, milestones, Projects and pull requests; GitHub Actions and Dependabot | Planning, review, and continuous integration on every pull request |
 | AI agents | [AGENTS.md](AGENTS.md) | Conventions for AI coding assistants |
 
 Production code only takes NuGet packages that provide generic infrastructure. Packages that implement pieces of the engine, such as inference runtimes, GGUF readers, tokenizers, quantizers or kernels, are deliberately left out.
@@ -90,6 +90,10 @@ Every pull request towards a `develop/**` or `release/**` branch runs the [CI wo
 
 The runners have neither an NVIDIA GPU nor the models, so tests that need them carry the `Category=RequiresGpu` or `Category=RequiresModel` trait and are excluded from CI. Locally, `dotnet test Simply.slnx` runs them along with the rest, so run it before merging a change that touches them.
 
+### Dependency updates
+
+[Dependabot](.github/dependabot.yml) proposes weekly updates for everything the repository pins, one grouped pull request per ecosystem: the GitHub Actions of the workflows, the .NET SDK in `global.json`, the NuGet packages in `Directory.Packages.props` and the OpenSpec CLI in `eng/openspec/`. A new version waits seven days before it is proposed. Known-vulnerable NuGet packages already break the restore, because the SDK audits them and warnings are errors.
+
 ## Build from source
 
 Simply is not distributed as binaries: like llama.cpp, you clone the repository and build it on your own machine. The .NET JIT compiles for the CPU the tool runs on, so there is nothing to tune for your processor. From Phase 3 on, the build also compiles the CUDA kernels for your GPU, and builds `simply` for the CPU only when the CUDA Toolkit is missing.
@@ -118,7 +122,15 @@ artifacts/             build outputs and downloaded models, not versioned
 
 ## Working with OpenSpec
 
-Install the CLI with `npm install -g @fission-ai/openspec` and check the specs with `openspec validate --all --strict`. The instruction files that OpenSpec generates for each AI assistant (`.agents/`, `.claude/`…) are local and ignored by git. After cloning, `openspec init --tools <tool>` generates them again while keeping `openspec/config.yaml`, and `openspec update` keeps them current.
+CI pins the CLI version in `eng/openspec/package.json`. Install that version and check the specs:
+
+```bash
+npm install -g @fission-ai/openspec@$(node -p "require('./eng/openspec/package.json').devDependencies['@fission-ai/openspec']")
+eng/check-openspec-version.sh
+openspec validate --all --strict
+```
+
+`eng/check-openspec-version.sh` tells you when your CLI and the pinned one drift apart, and how to align them. The instruction files that OpenSpec generates for each AI assistant (`.agents/`, `.claude/`…) are local and ignored by git. After cloning, `openspec init --tools <tool>` generates them again while keeping `openspec/config.yaml`, and `openspec update` keeps them current.
 
 ## License
 
