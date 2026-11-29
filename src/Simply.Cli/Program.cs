@@ -5,5 +5,6 @@ namespace Simply.Cli;
 /// </summary>
 internal static class Program
 {
-    private static int Main(string[] args) => SimplyCommand.Create().Parse(args).Invoke();
+    // Asynchronous, so that System.CommandLine turns Ctrl+C into the cancellation of commands such as pull.
+    private static Task<int> Main(string[] args) => SimplyCommand.Create().Parse(args).InvokeAsync();
 }

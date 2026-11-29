@@ -110,7 +110,9 @@ El resultado ocupa unos 2,5 GB.
 
 ### stories260K, un banco de pruebas mínimo (opcional)
 
-`stories260K.gguf` (1,2 MB, en el repositorio `ggml-org/models`, carpeta `tinyllamas`) es un Llama diminuto que Andrej Karpathy entrenó sobre TinyStories para su proyecto llama2.c. Tiene 5 capas, dimensión 64, 8 cabezas de Q y 4 de K/V, FFN de 172, vocabulario de 512 y todos los tensores en F32.
+`stories260K-f32.gguf` (1,2 MB, en el repositorio `ggml-org/test-model-stories260K`) es un Llama diminuto que Andrej Karpathy entrenó sobre TinyStories para su proyecto llama2.c. Tiene 5 capas, dimensión 64, 8 cabezas de Q y 4 de K/V, FFN de 172, vocabulario de 512 y todos los tensores en F32.
+
+Antes estaba en `ggml-org/models`, carpeta `tinyllamas`, pero ese repositorio redirige ahora a `ggml-org/models-moved`; su `tinyllamas/stories260K.gguf` tiene el mismo SHA-256 que el fichero que se usa.
 
 Un paso completo cuesta unas 260 000 multiplicaciones, así que sirve para depurar el paso hacia delante capa a capa alimentándolo directamente con IDs de tokens. Se diferencia de Qwen en tres cosas: usa un tokenizador SentencePiece (`tokenizer.ggml.model = llama`), RoPE en variante NORM y no tiene *biases*.
 
@@ -121,7 +123,20 @@ Un paso completo cuesta unas 260 000 multiplicaciones, así que sirve para depur
 | Qwen2.5-1.5B-Instruct | 3,32 GiB: no cabe con margen en 3,68 GiB | 1,76 GiB | 0,99 GiB |
 | Qwen2.5-3B-Instruct | más de 6 GB: no cabe (estimación) | 3,37 GiB | 1,86 GiB |
 
-Los modelos se guardan en `artifacts/models/`, que git ignora, y los descarga un script de `eng/` que verifica su SHA-256.
+### Descarga
+
+Los modelos se descargan con `simply pull <nombre>:<etiqueta>`, donde la etiqueta es el tipo de los pesos con su nombre en GGML. `simply pull --all` descarga todo el catálogo, `simply list` muestra qué hay en disco y `simply list --verify` comprueba además el SHA-256 de lo descargado, sin descargar nada (todo el catálogo en 1,5 s):
+
+| Referencia | Fichero | Tamaño |
+|---|---|---|
+| `qwen2.5-0.5b-instruct:f16` | `qwen2.5-0.5b-instruct-fp16.gguf` | 1,27 GB |
+| `qwen2.5-0.5b-instruct:q8_0` | `qwen2.5-0.5b-instruct-q8_0.gguf` | 676 MB |
+| `qwen2.5-0.5b-instruct:q4_0` | `qwen2.5-0.5b-instruct-q4_0.gguf` | 429 MB |
+| `stories260k:f32` | `stories260K-f32.gguf` | 1,2 MB |
+
+- **Catálogo.** Está en `src/Simply.Core/Store/catalog.json`, incrustado en `Simply.Core`. Fija para cada modelo el repositorio de Hugging Face, la revisión (un commit), el fichero, el tamaño y el SHA-256. Los modelos de la Fase 4 y la versión F32 derivada de Qwen se añadirán cuando hagan falta.
+- **Verificación.** Una descarga solo se da por buena si coinciden el tamaño y el SHA-256. Un modelo ya presente solo se verifica: el F16 tarda 0,7 s, limitado por el SHA-256 (unos 1,8 GB/s) y no por el disco. Uno que no coincide se descarga de nuevo, y una descarga interrumpida se reanuda desde donde quedó.
+- **Ubicación.** Los modelos se guardan en `artifacts/models/` del clon, que git ignora, o en la carpeta de `SIMPLY_MODELS_DIR`. Los tests `RequiresModel` los encuentran por su nombre con `ModelStore`.
 
 ## El oráculo: llama.cpp
 
@@ -159,14 +174,14 @@ Buenas prácticas:
 **Construcción.**
 
 1. **CI** en GitHub Actions ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)), solo con `pull_request` y `workflow_dispatch`. Comprueba la versión frente a la rama destino (`eng/check-version.sh`), `dotnet format --verify-no-changes`, `dotnet build -warnaserror`, `dotnet test` y `openspec validate --all --strict`. Los tests se ejecutan con las instrucciones SIMD del *runner* y con AVX2 desactivado (`DOTNET_EnableAVX2=0`), para detectar intrínsecos usados sin comprobar si la CPU los admite. Los *runners* no tienen modelos ni GPU, así que excluye los tests marcados con los *traits* `Category=RequiresModel` y `Category=RequiresGpu` (`--filter-not-trait`). El *runner* del primer PR fue un Xeon Platinum 8573C con AVX-512 (comprobado), así que la configuración de la máquina de desarrollo, AVX2 sin AVX-512, solo se prueba en local. Los tests corren sobre Microsoft.Testing.Platform: si el filtro deja un proyecto sin tests, ese proyecto termina con el código de salida 8 y `dotnet test` falla, salvo que se añada `--ignore-exit-code 8` (comprobado).
-2. **Script de modelos** en `eng/`, que descargue los modelos de referencia a `artifacts/models/` y verifique su SHA-256.
+2. **Descarga de modelos** con `simply pull`, que deja los modelos de referencia en `artifacts/models/` y verifica su tamaño y su SHA-256 contra el catálogo (ver [Descarga](#descarga)). El catálogo completo, unos 2,37 GB, se descargó en 41 s.
 3. **llama.cpp** compilado en sus dos variantes, con el commit fijado.
 4. **Medición del hardware**: ancho de banda de RAM y VRAM con microbenchmarks propios, y velocidad de llama.cpp con `llama-bench`. El de RAM lo mide `simply bench memory`, que lee bloques del tamaño de L2, L3 y RAM con un hilo y con todos; compara la cifra de RAM con todos los hilos con la tabla de techos. Un solo hilo no satura la RAM.
 
 **Hito 0.**
 
 - [x] El CI valida cada PR.
-- [ ] Un solo comando descarga y verifica los modelos.
+- [x] Un solo comando descarga y verifica los modelos.
 - [ ] Has medido tú mismo el ancho de banda de RAM y VRAM, y la tabla de techos de este documento está confirmada o corregida.
 - [ ] Las cifras de `llama-bench` para Qwen2.5-0.5B en F16 y Q4_0, en CPU y en GPU, están anotadas.
 

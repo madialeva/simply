@@ -47,6 +47,7 @@ Production code only takes NuGet packages that provide generic infrastructure. P
 - Linux x64.
 - .NET 10 SDK; the exact version is pinned in `global.json`.
 - From Phase 3 on: CUDA Toolkit 13.x, an NVIDIA driver that supports it, and a GPU with compute capability 7.5 (Turing) or newer. Development happens on an RTX 3050 Laptop GPU (Ampere, 4 GB).
+- About 2.4 GB of disk for the reference models.
 - Optional: llama.cpp built locally, for the tests that compare against it, and Node.js with the OpenSpec CLI for the spec workflow.
 
 ## Build and test
@@ -84,6 +85,28 @@ dotnet run --project tests/Simply.Core.Tests -- --list-tests
 dotnet run --project tests/Simply.Core.Tests -- --filter-class Simply.Core.Tests.EngineInfoTests
 ```
 
+### Reference models
+
+`simply pull` downloads the reference models from Hugging Face and verifies them. The catalog, [src/Simply.Core/Store/catalog.json](src/Simply.Core/Store/catalog.json), pins each model to a commit of its repository, a size and a SHA-256, and a download only counts when both match. Models are named `<name>:<tag>`, where the tag is the type of the weights with its GGML name:
+
+| Model | Size | Repository |
+|---|---|---|
+| `qwen2.5-0.5b-instruct:f16` | 1.27 GB | [Qwen/Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) |
+| `qwen2.5-0.5b-instruct:q8_0` | 675.7 MB | [Qwen/Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) |
+| `qwen2.5-0.5b-instruct:q4_0` | 428.7 MB | [Qwen/Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) |
+| `stories260k:f32` | 1.2 MB | [ggml-org/test-model-stories260K](https://huggingface.co/ggml-org/test-model-stories260K) |
+
+```bash
+dotnet run --project src/Simply.Cli -- list
+dotnet run --project src/Simply.Cli -- pull qwen2.5-0.5b-instruct:q4_0
+dotnet run --project src/Simply.Cli -- pull --all
+dotnet run --project src/Simply.Cli -- list --verify
+```
+
+A model already on disk is only verified, and one that does not match the catalog is downloaded again. An interrupted download, by Ctrl+C or a network error, keeps its `.partial` file and resumes where it stopped the next time. `simply list` judges each model by the size of its file, which is instant. `simply list --verify` also computes the SHA-256 of the downloaded models without downloading anything, marks each one as `verified` or `damaged`, and exits with 1 if any is damaged; `simply pull` repairs it.
+
+The models go to `artifacts/models/` of the clone that contains the executable, or else of the clone that contains the current directory. Set `SIMPLY_MODELS_DIR` to keep them somewhere else, for example to share them between clones or to use a published `simply` outside a clone. Tests marked `Category=RequiresModel` find the models by name through `ModelStore`, and say which `simply pull` command downloads a missing one.
+
 ### Continuous integration
 
 Every pull request towards a `develop/**` or `release/**` branch runs the [CI workflow](.github/workflows/ci.yml) in GitHub Actions, which repeats the checks above on Linux x64: the version against the target branch, formatting, a build without warnings, the tests and `openspec validate --all --strict`. The tests run twice, with the SIMD instructions of the runner CPU and with AVX2 disabled (`DOTNET_EnableAVX2=0`), so that the engine stays correct on any x64 CPU. A single `CI result` check sums up the run, and the test reports are kept as artifacts of each run.
@@ -105,6 +128,8 @@ dotnet publish src/Simply.Cli -c Release -o ~/.local/share/simply
 export PATH="$HOME/.local/share/simply:$PATH"
 simply --help
 ```
+
+Outside a clone, set `SIMPLY_MODELS_DIR` so that `simply pull` and `simply list` know where the models are.
 
 ## Repository layout
 
