@@ -121,10 +121,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
+          cache: npm
+          cache-dependency-path: eng/openspec/package-lock.json
 
-      # Keep this version in step with the OpenSpec CLI used locally (see AGENTS.md).
+      # The CLI version is pinned in eng/openspec, where Dependabot keeps it up to date;
+      # npm ci installs exactly that version and checks the integrity recorded in the lockfile.
+      - name: Install the pinned OpenSpec CLI
+        run: npm ci --prefix eng/openspec
+
       - name: Validate the specs and changes
-        run: npx --yes @fission-ai/openspec@2.1.1 validate --all --strict
+        run: eng/openspec/node_modules/.bin/openspec validate --all --strict
 
   # A single check that stays stable when jobs change, for a branch rule to require.
   result:

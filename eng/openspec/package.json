@@ -1,0 +1,8 @@
+{
+  "name": "simply-openspec",
+  "private": true,
+  "description": "Pins the OpenSpec CLI that CI uses to validate the specs; Dependabot keeps it up to date.",
+  "devDependencies": {
+    "@fission-ai/openspec": "2.1.1"
+  }
+}

@@ -38,6 +38,9 @@ project.lock.json
 project.assets.json
 *.rsuser
 
+# Node.js packages (the pinned OpenSpec CLI in eng/openspec)
+node_modules/
+
 # CUDA build artifacts & intermediates
 *.ptx
 *.cubin
