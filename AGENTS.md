@@ -217,7 +217,8 @@ desde ella y se etiqueta `vX.Y.Z`; los *hotfixes* incrementan el dígito de
 parche. Cuando comienza un nuevo ciclo, se crea `develop/vX.Y.Z` a partir del
 tag publicado y pasa a ser la rama por defecto. La versión del programa vive
 como única fuente de verdad en `Directory.Build.props` (`<Version>`) y debe
-coincidir con el sufijo de la rama. El workflow de CI en GitHub Actions se
+coincidir con el sufijo de la rama; `eng/check-version.sh <rama>` lo comprueba,
+en local y en el CI. El workflow de CI en GitHub Actions se
 ejecuta únicamente al abrir o actualizar un Pull Request (`pull_request`) o bajo
 demanda (`workflow_dispatch`), **nunca** en el `push` posterior al hacer merge
 sobre `develop/vX.Y.Z`.

@@ -59,6 +59,12 @@ dotnet format Simply.slnx --verify-no-changes
 
 Build outputs go to `artifacts/`, which git ignores.
 
+The version in `Directory.Build.props` must match the suffix of the development or release branch it targets. Check it with the branch name:
+
+```bash
+eng/check-version.sh develop/v1.0.0
+```
+
 The engine is used through a single command-line tool, `simply`, with one subcommand per feature in the style of `docker`. Every command and subcommand has its own `--help`:
 
 ```bash
