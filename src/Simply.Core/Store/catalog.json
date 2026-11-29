@@ -1,0 +1,40 @@
+{
+  "models": [
+    {
+      "name": "qwen2.5-0.5b-instruct",
+      "tag": "f16",
+      "repository": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "file": "qwen2.5-0.5b-instruct-fp16.gguf",
+      "size": 1266425696,
+      "sha256": "8e0ae26000627ed62de0e78e41860af70094558b9d2913385c842a6aa06cf3fc"
+    },
+    {
+      "name": "qwen2.5-0.5b-instruct",
+      "tag": "q8_0",
+      "repository": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "file": "qwen2.5-0.5b-instruct-q8_0.gguf",
+      "size": 675710816,
+      "sha256": "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e"
+    },
+    {
+      "name": "qwen2.5-0.5b-instruct",
+      "tag": "q4_0",
+      "repository": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "file": "qwen2.5-0.5b-instruct-q4_0.gguf",
+      "size": 428730208,
+      "sha256": "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed"
+    },
+    {
+      "name": "stories260k",
+      "tag": "f32",
+      "repository": "ggml-org/test-model-stories260K",
+      "revision": "479896ec924af6d40fd419ab8f4d1eb2101de00d",
+      "file": "stories260K-f32.gguf",
+      "size": 1185376,
+      "sha256": "270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d"
+    }
+  ]
+}

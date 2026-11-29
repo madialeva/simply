@@ -144,7 +144,9 @@ src/
 │   ├── Tensors/             primitivas matemáticas, tipos cuantizados (BlockQ4, BlockQ8)
 │   ├── Compute/             IComputeBackend, backend CPU (SIMD) y backend CUDA
 │   ├── Interop/             enlaces [LibraryImport] para libcudart, libcublas y libcuda
-│   └── Models/              arquitecturas Transformer, capas, GQA y KV Cache
+│   ├── Models/              arquitecturas Transformer, capas, GQA y KV Cache
+│   └── Store/               catálogo de modelos de referencia (catalog.json),
+│                            directorio de modelos y descarga verificada
 ├── Simply.Kernels/          archivos fuente CUDA (.cu) compilados a .ptx/.cubin
 ├── Simply.Benchmarks/       suites de BenchmarkDotNet que lanza `simply bench`
 └── Simply.Cli/              herramienta `simply`: un comando por función del motor

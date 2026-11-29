@@ -4,4 +4,13 @@
     <RootNamespace>Simply.Core</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The model catalog ships inside the assembly, so the tool and the tests read the same one. -->
+    <EmbeddedResource Include="Store/catalog.json" LogicalName="Simply.Core.Store.catalog.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Simply.Core.Tests" />
+  </ItemGroup>
+
 </Project>
