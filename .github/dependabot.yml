@@ -15,13 +15,17 @@ updates:
       github-actions:
         patterns: ['*']
 
-  # The .NET SDK pinned in global.json.
+  # The .NET SDK pinned in global.json, within its major version: moving to a new .NET
+  # major version is a deliberate decision of the project, never an automatic update.
   - package-ecosystem: dotnet-sdk
     directory: /
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       dotnet-sdk:
         patterns: ['*']

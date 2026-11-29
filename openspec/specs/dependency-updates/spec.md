@@ -17,6 +17,17 @@ El repositorio SHALL recibir cada semana, hacia su rama por defecto, propuestas 
 - **WHEN** llega un pull request de actualización de dependencias
 - **THEN** el CI lo valida como cualquier otro, y la regla de rama exige que pase antes de fusionarlo
 
+### Requirement: No automatic .NET major version updates
+Las actualizaciones automáticas MUST NOT proponer una versión mayor nueva de .NET, ni del SDK de `global.json` ni de los paquetes NuGet que siguen la numeración de .NET: ese salto lo decide explícitamente el proyecto. Las versiones nuevas dentro de la versión mayor fijada SHALL seguir proponiéndose.
+
+#### Scenario: New .NET major SDK
+- **WHEN** se publica el SDK 11.0.100 y `global.json` fija el 10.0.404
+- **THEN** no llega ninguna propuesta para pasar a 11.0.100
+
+#### Scenario: New SDK within .NET 10
+- **WHEN** se publica un SDK 10.0.x posterior al que fija `global.json`
+- **THEN** llega una propuesta para actualizarlo, tras la espera de 7 días
+
 ### Requirement: Cooldown before proposing a new version
 Una versión nueva SHALL proponerse como actualización solo cuando lleve publicada al menos 7 días, salvo que corrija una vulnerabilidad.
 
