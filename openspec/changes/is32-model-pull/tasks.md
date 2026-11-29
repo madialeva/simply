@@ -9,8 +9,8 @@
 
 ## 2. Verified, resumable download
 
-- [ ] 2.1 Implementar `ModelDownloader` con un `HttpMessageHandler` inyectable: descarga a `.partial` con SHA-256 incremental, verificación de tamaño y hash, sustitución atómica, reanudación con `Range`, reinicio si el servidor responde `200`, comprobación de un fichero ya presente y conservación de `.partial` al cancelar
-- [ ] 2.2 Probar `ModelDownloader` con un servidor simulado: descarga correcta, hash erróneo (no queda fichero final), tamaño erróneo, reanudación con `206`, servidor que ignora `Range`, fichero ya válido (no descarga), fichero dañado (se sustituye), cancelación (queda `.partial`) y error HTTP; verificar `dotnet build Simply.slnx -warnaserror` y `dotnet test Simply.slnx`
+- [x] 2.1 Implementar `ModelDownloader` con un `HttpMessageHandler` inyectable: descarga a `.partial` con SHA-256 incremental, verificación de tamaño y hash, sustitución atómica, reanudación con `Range`, reinicio si el servidor responde `200`, comprobación de un fichero ya presente y conservación de `.partial` al cancelar
+- [x] 2.2 Probar `ModelDownloader` con un servidor simulado: descarga correcta, hash erróneo (no queda fichero final), tamaño erróneo, reanudación con `206`, servidor que ignora `Range`, fichero ya válido (no descarga), fichero dañado (se sustituye), cancelación (queda `.partial`) y error HTTP; verificar `dotnet build Simply.slnx -warnaserror` y `dotnet test Simply.slnx`
 
 ## 3. simply pull and simply list
 
