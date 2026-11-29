@@ -92,7 +92,7 @@ The runners have neither an NVIDIA GPU nor the models, so tests that need them c
 
 ### Dependency updates
 
-[Dependabot](.github/dependabot.yml) proposes weekly updates for everything the repository pins, one grouped pull request per ecosystem: the GitHub Actions of the workflows, the .NET SDK in `global.json`, the NuGet packages in `Directory.Packages.props` and the OpenSpec CLI in `eng/openspec/`. A new version waits seven days before it is proposed. Known-vulnerable NuGet packages already break the restore, because the SDK audits them and warnings are errors.
+[Dependabot](.github/dependabot.yml) proposes weekly updates for everything the repository pins, one grouped pull request per ecosystem: the GitHub Actions of the workflows, the .NET SDK in `global.json` (within .NET 10; moving to a new major version is a deliberate decision), the NuGet packages in `Directory.Packages.props` and the OpenSpec CLI in `eng/openspec/`. A new version waits seven days before it is proposed. Known-vulnerable NuGet packages already break the restore, because the SDK audits them and warnings are errors.
 
 ## Build from source
 

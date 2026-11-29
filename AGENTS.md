@@ -244,7 +244,11 @@ que instalar el SDK nuevo, porque `global.json` exige como mínimo esa versión;
 después de uno de OpenSpec, ejecutar `eng/check-openspec-version.sh`, alinear
 la CLI global y ejecutar `openspec update`. Las acciones se referencian por su
 versión mayor (`@v7`), sin fijar SHA, para que las alertas de Dependabot las
-cubran.
+cubran. Dependabot nunca propone una versión mayor nueva de .NET: ignora los
+saltos de versión mayor del SDK, y los paquetes NuGet que siguen la numeración
+de .NET (como `System.Numerics.Tensors`, cuando se añada) necesitan la misma
+regla. Pasar a otra versión mayor de .NET es una decisión explícita del autor,
+que se plantea como cambio de OpenSpec.
 
 Cada cambio de OpenSpec se sigue en GitHub con este ciclo:
 
