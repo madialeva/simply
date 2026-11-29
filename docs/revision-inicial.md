@@ -16,6 +16,7 @@ Cómo leer este documento:
 - **Seguimiento (2026-11-15, `cb7d41e`, #8).** Se completaron los detalles menores del punto 1.8: `/models/` anclado en `.gitignore`, `.gitkeep` obsoletos eliminados, salida de compilación en `artifacts/`, `README.md` y las reglas que faltaban en los analizadores.
 - **Seguimiento (2026-11-15, `88755ca`, #10).** Los tests pasaron de VSTest a Microsoft.Testing.Platform (punto 1.6) con los tres pasos de la alternativa probada, más `UseMicrosoftTestingPlatformRunner`, que da al ejecutable de tests la misma línea de comandos que `dotnet test`. La spec `build-and-solution-layout` lo recoge en un requisito nuevo, también sin cambio de OpenSpec.
 - **Seguimiento (2026-11-15, `598d944`, #12).** El punto 1.4 se resolvió de otra forma que la propuesta: los benchmarks no son un ejecutable aparte, sino una biblioteca, `src/Simply.Benchmarks`, que se lanza como `simply bench <suite>` desde la herramienta `simply`. BenchmarkDotNet salió del proyecto de tests. Se hizo con el cambio de OpenSpec `is12-cli-and-bench-command`.
+- **Seguimiento (2026-11-29, `f7909b7`, #3).** El punto 1.7 está hecho con el cambio de OpenSpec `is3-ci-workflow`: un workflow de GitHub Actions que valida cada PR sin ejecutarse tras la fusión, excluye los *traits* `Category=RequiresGpu` y `Category=RequiresModel` y repite los tests con `DOTNET_EnableAVX2=0`, como se proponía. Además comprueba la versión frente a la rama destino y valida las specs.
 - **Cada dato indica su procedencia.** *Verificado* significa que se ejecutó una prueba en la máquina de desarrollo. *Sin verificar* significa que procede de conocimiento previo y conviene contrastarlo con la fuente antes de apoyarse en él.
 
 ## Veredicto
@@ -273,7 +274,7 @@ Las acciones marcadas están hechas, y su nota indica el commit que las incluye.
 
 **Siguiente cambio:**
 
-- [ ] CI con *traits* para GPU y modelos (1.7). *Pendiente en #3, del milestone «Phase 0: Test Bench».*
+- [x] CI con *traits* para GPU y modelos (1.7). *Hecho en `f7909b7` (#3): `.github/workflows/ci.yml`, con la comprobación de versión en `eng/check-version.sh` y las ejecuciones con y sin AVX2.*
 - [x] README con requisitos y arranque de herramientas (1.8). *Hecho en `cb7d41e` (#8): `README.md` con la visión general del proyecto, el stack tecnológico, los requisitos, la compilación y el uso de OpenSpec.*
 
 **Antes de la fase correspondiente:**

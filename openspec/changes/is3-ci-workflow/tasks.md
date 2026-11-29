@@ -13,7 +13,7 @@
 
 ## 3. Initial review bookkeeping
 
-- [ ] 3.1 Marcar como hecho el punto 1.7 (CI) en la lista de acciones de `docs/revision-inicial.md`, con el commit del grupo 2, y añadir la nota de seguimiento en la cabecera; verificar que los enlaces del documento resuelven
+- [x] 3.1 Marcar como hecho el punto 1.7 (CI) en la lista de acciones de `docs/revision-inicial.md`, con el commit del grupo 2, y añadir la nota de seguimiento en la cabecera; verificar que los enlaces del documento resuelven
 
 ## Workflow follow-up
 
