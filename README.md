@@ -37,7 +37,7 @@ The reference model is [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2
 | Reference | llama.cpp (`llama-tokenize`, `llama-eval-callback`, `llama-perplexity`, `llama-bench`) | Oracle for tokens, intermediate tensors, perplexity and speed; never a dependency |
 | Build | .NET SDK and test runner set in `global.json`, `Simply.slnx`, Central Package Management, `Directory.Build.props`, `.editorconfig` with analyzers | Reproducible builds with warnings treated as errors |
 | Specs | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Spec-driven changes, stored in `openspec/` |
-| Project management | GitHub issues, milestones, Projects and pull requests; GitHub Actions (planned) | Planning, review and continuous integration |
+| Project management | GitHub issues, milestones, Projects and pull requests; GitHub Actions | Planning, review, and continuous integration on every pull request |
 | AI agents | [AGENTS.md](AGENTS.md) | Conventions for AI coding assistants |
 
 Production code only takes NuGet packages that provide generic infrastructure. Packages that implement pieces of the engine, such as inference runtimes, GGUF readers, tokenizers, quantizers or kernels, are deliberately left out.
@@ -83,6 +83,12 @@ The tests run on [Microsoft.Testing.Platform](https://learn.microsoft.com/dotnet
 dotnet run --project tests/Simply.Core.Tests -- --list-tests
 dotnet run --project tests/Simply.Core.Tests -- --filter-class Simply.Core.Tests.EngineInfoTests
 ```
+
+### Continuous integration
+
+Every pull request towards a `develop/**` or `release/**` branch runs the [CI workflow](.github/workflows/ci.yml) in GitHub Actions, which repeats the checks above on Linux x64: the version against the target branch, formatting, a build without warnings, the tests and `openspec validate --all --strict`. The tests run twice, with the SIMD instructions of the runner CPU and with AVX2 disabled (`DOTNET_EnableAVX2=0`), so that the engine stays correct on any x64 CPU. A single `CI result` check sums up the run, and the test reports are kept as artifacts of each run.
+
+The runners have neither an NVIDIA GPU nor the models, so tests that need them carry the `Category=RequiresGpu` or `Category=RequiresModel` trait and are excluded from CI. Locally, `dotnet test Simply.slnx` runs them along with the rest, so run it before merging a change that touches them.
 
 ## Build from source
 

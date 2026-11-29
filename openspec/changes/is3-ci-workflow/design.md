@@ -108,7 +108,7 @@ Se usan las etiquetas `@v7`, `@v6`… de las acciones oficiales de GitHub, sin f
 ## Risks / Trade-offs
 
 - [No se puede ejecutar el workflow en local antes de subirlo] → Mitigaciones:
-  - `actionlint` (en Docker) revisa la sintaxis y las expresiones.
+  - `actionlint` (en Docker) revisa la sintaxis y las expresiones, y pasa `shellcheck` a los pasos `run`. La versión 1.7.12 aún no conoce la etiqueta `ubuntu-26.04`, así que ese aviso se ignora: `docker run --rm -v "$PWD:/repo:ro" --workdir /repo docker.io/rhysd/actionlint:latest -ignore 'label "ubuntu-26\.04" is unknown'` (comprobado sin más avisos).
   - Cada paso se ejecuta antes en local con los mismos comandos.
   - El PR de este cambio ejecuta el workflow de verdad.
 - [La imagen `ubuntu-26.04` se retirará algún día y las acciones cambiarán de versión mayor] → GitHub avisa en los registros de ejecución. Se actualiza la etiqueta en un commit.

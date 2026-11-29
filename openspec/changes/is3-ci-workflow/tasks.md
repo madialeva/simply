@@ -7,9 +7,9 @@
 
 ## 2. CI workflow
 
-- [ ] 2.1 Crear `.github/workflows/ci.yml` según el diseño (disparadores, permisos, concurrencia, entorno, caché de NuGet y los *jobs* `checks`, `test` con la matriz `native`/`no-avx2`, `specs` y `result`); verificar que `actionlint`, ejecutado con Docker, no encuentra problemas
-- [ ] 2.2 Ejecutar en local los comandos de cada *job* tal como los escribe el workflow (versión, formato, compilación, tests con filtros e informe TRX en las dos configuraciones SIMD, y `npx --yes @fission-ai/openspec@2.1.1 validate --all --strict`); verificar que todos terminan con `0`
-- [ ] 2.3 Documentar el CI: `AGENTS.md` (convención de *traits* `Category=RequiresGpu`/`Category=RequiresModel`, ejecutarlos en local antes de fusionar, y la versión de OpenSpec del workflow, que se actualiza a la vez que la local), `README.md` (GitHub Actions en el stack y cómo se valida un PR) y la hoja de ruta (Fase 0, punto 1); verificar `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
+- [x] 2.1 Crear `.github/workflows/ci.yml` según el diseño (disparadores, permisos, concurrencia, entorno, caché de NuGet y los *jobs* `checks`, `test` con la matriz `native`/`no-avx2`, `specs` y `result`); verificar que `actionlint`, ejecutado con Docker, no encuentra problemas
+- [x] 2.2 Ejecutar en local los comandos de cada *job* tal como los escribe el workflow (versión, formato, compilación, tests con filtros e informe TRX en las dos configuraciones SIMD, y `npx --yes @fission-ai/openspec@2.1.1 validate --all --strict`); verificar que todos terminan con `0`
+- [x] 2.3 Documentar el CI: `AGENTS.md` (convención de *traits* `Category=RequiresGpu`/`Category=RequiresModel`, ejecutarlos en local antes de fusionar, y la versión de OpenSpec del workflow, que se actualiza a la vez que la local), `README.md` (GitHub Actions en el stack y cómo se valida un PR) y la hoja de ruta (Fase 0, punto 1); verificar `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
 
 ## 3. Initial review bookkeeping
 
