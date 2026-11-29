@@ -12,6 +12,10 @@
 - [x] 2.1 Crear `.github/dependabot.yml` con los cuatro ecosistemas (`github-actions`, `dotnet-sdk`, `nuget` y `npm` en `/eng/openspec`), intervalo semanal, un grupo por ecosistema y `cooldown.default-days: 7`; verificar que cada directorio contiene el fichero que el ecosistema espera y que el fichero cumple el esquema de Dependabot con `check-jsonschema --builtin-schema vendor.dependabot` (ejecutado con `uvx`, con permiso del usuario)
 - [x] 2.2 Documentar los PR de Dependabot en `AGENTS.md` (sin issue, sin OpenSpec ni prefijo `[is<n>]`, *merge commit* con `CI result` en verde, y los pasos locales tras un PR del SDK o de OpenSpec) y en `README.md`; verificar `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
 
+## 3. CI without dependency caches
+
+- [x] 3.1 Quitar del workflow la caché de NuGet (`actions/cache`) y la de npm (`setup-node`), y explicar el motivo en un comentario del workflow y en la decisión 8 del diseño; verificar con `actionlint` (en Docker, ignorando solo la etiqueta `ubuntu-26.04`) que el workflow sigue siendo válido
+
 ## Workflow follow-up
 
 - Hacer push y abrir el PR: el CI valida el *job* `specs` con la CLI instalada desde el *lockfile*.

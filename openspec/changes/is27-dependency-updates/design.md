@@ -64,7 +64,7 @@ Datos comprobados antes de diseñar:
 
 - `eng/openspec/package.json` es privado y declara solo `@fission-ai/openspec` con la versión exacta (`2.1.1`). `package-lock.json` guarda la integridad del paquete y de sus dependencias. `eng/` ya está pensado para scripts y *lockfiles*, según `AGENTS.md`.
 - **El *job* `specs` del CI:**
-  - `actions/setup-node` con `cache: npm` y `cache-dependency-path: eng/openspec/package-lock.json`;
+  - `actions/setup-node`, sin caché (ver la decisión 8);
   - `npm ci --prefix eng/openspec`, que falla si el *lockfile* no cuadra con `package.json`;
   - `eng/openspec/node_modules/.bin/openspec validate --all --strict`.
 - `.gitignore` añade `node_modules/`.
@@ -110,6 +110,13 @@ Se aplicarán solo si confirmas, igual que se hizo con la regla de rama. Complem
   - El script se prueba con la CLI alineada y con una versión distinta.
   - `dependabot.yml` se valida contra su esquema de SchemaStore con `check-jsonschema` (ejecutado con `uvx`, con tu permiso). El esquema es estricto y está al día: acepta `dotnet-sdk` y `cooldown`, y rechaza un ecosistema inventado y una opción mal escrita (comprobado).
 - **Después de fusionar:** Dependabot solo lee la configuración de la rama por defecto, así que su primera ejecución y sus primeros PR se comprueban tras la fusión, en la pestaña de Dependabot del grafo de dependencias.
+
+### 8. Sin cachés de dependencias en el CI
+
+- **Lo que mostró el PR #28 (comprobado).** El PR #24 había guardado una caché de NuGet con la misma clave, pero el PR #28 no la encontró. GitHub solo deja restaurar las cachés de la rama del PR y de su rama destino. Como el CI nunca se ejecuta en `develop/**`, ninguna caché se comparte entre PR: solo sirven cuando se suben más commits al mismo PR.
+- **Lo que costaban.** Sin caché, la restauración de NuGet tarda 5 s y `npm ci`, 1 s. Guardarlas costaba unos 2 s por *job* y 104 MB por PR.
+- **Decisión.** Se quitan las dos: la de NuGet (`actions/cache`) y la de npm (`setup-node`). El CI queda más simple y Dependabot vigila una acción menos. Un comentario en el workflow explica el motivo.
+- **Alternativa descartada.** Un workflow programado en `develop` que solo llenara la caché. Añadiría otro disparador para ahorrar segundos.
 
 ## Risks / Trade-offs
 
