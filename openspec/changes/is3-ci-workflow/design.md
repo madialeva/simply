@@ -51,7 +51,7 @@ Datos comprobados en la máquina de desarrollo antes de diseñar:
 - **Variables de entorno:**
   - `DOTNET_NOLOGO=1`.
   - Telemetría desactivada: `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `TESTINGPLATFORM_TELEMETRY_OPTOUT=1` y `OPENSPEC_TELEMETRY=0`.
-- **Caché de NuGet con `actions/cache`** sobre `~/.nuget/packages`, con una clave que depende de `global.json`, `Directory.Packages.props` y los `.csproj`. La caché integrada de `setup-dotnet` exige `packages.lock.json`, y adoptar *lock files* sería otra decisión.
+- **Caché de NuGet con `actions/cache`** sobre `~/.nuget/packages`, con una clave que depende de `global.json`, `Directory.Packages.props` y los `.csproj`. La caché integrada de `setup-dotnet` exige `packages.lock.json`, y adoptar *lock files* sería otra decisión. En la primera ejecución (PR #24), los tres *jobs* compartían clave y solo uno guardó la caché, de 104 MB. Los otros avisaron de que no podían reservarla, sin fallar (comprobado).
 
 ### 3. Jobs
 
@@ -86,7 +86,7 @@ Datos comprobados en la máquina de desarrollo antes de diseñar:
 Matriz `simd: [native, no-avx2]` con `DOTNET_EnableAVX2` en `1` o `0`. El valor `1` es el que ya usa el *runtime* por defecto, así que el *job* `native` se comporta como sin la variable.
 
 - **Por qué.** Las APIs `Vector256` siguen funcionando sin AVX2, emuladas por software. Pero una llamada directa a `Avx2.*` o `Fma.*` sin comprobar antes `IsSupported` lanza `PlatformNotSupportedException` (*sin verificar*: es el contrato documentado de los intrínsecos). La ejecución sin AVX2 detecta ese error antes de que llegue a una máquina que no tenga AVX2. Encaja con el principio de compilar desde el código en cualquier máquina (#20).
-- **La CPU del *runner*.** Puede tener AVX-512, que la máquina de desarrollo no tiene (*sin verificar*). Con AVX-512, `TensorPrimitives` podría elegir otra ruta y sumar en otro orden. Por eso cada *job* de tests imprime las capacidades SIMD de la CPU (`avx2`, `fma`, `avx512f` en `/proc/cpuinfo`) antes de ejecutar. Además, los tests numéricos usan tolerancias, como manda la estrategia de pruebas de la hoja de ruta.
+- **La CPU del *runner*.** Tiene AVX-512, que la máquina de desarrollo no tiene. En el PR #24 fue un Intel Xeon Platinum 8573C con 4 procesadores lógicos y `avx2 avx512f f16c fma` (comprobado). Con AVX-512, `TensorPrimitives` podría elegir otra ruta y sumar en otro orden. Por eso cada *job* de tests imprime las capacidades SIMD de la CPU (`avx2`, `fma`, `avx512f` en `/proc/cpuinfo`) antes de ejecutar. Además, los tests numéricos usan tolerancias, como manda la estrategia de pruebas de la hoja de ruta.
 
 ### 7. Informes de tests
 
@@ -114,4 +114,5 @@ Se usan las etiquetas `@v7`, `@v6`… de las acciones oficiales de GitHub, sin f
 - [La imagen `ubuntu-26.04` se retirará algún día y las acciones cambiarán de versión mayor] → GitHub avisa en los registros de ejecución. Se actualiza la etiqueta en un commit.
 - [La versión de OpenSpec del CI (2.1.1) puede quedarse atrás respecto a la local] → `AGENTS.md` indicará que se actualizan juntas.
 - [Dos ejecuciones de tests y tres restauraciones alargan el CI] → Con 19 tests, el coste lo marcan la restauración y la compilación, que la caché reduce. Se revisará si los tests crecen mucho.
+- [La configuración de la máquina de desarrollo, AVX2 sin AVX-512, no se reproduce en el CI: el *runner* tiene AVX-512, y `no-avx2` desactiva las dos] → Se cubre al ejecutar los tests en local. Si alguna vez los resultados difieren entre las dos máquinas, se puede añadir una tercera configuración que solo desactive AVX-512.
 - [Los tests `RequiresGpu` y `RequiresModel` solo se ejecutan en local] → `AGENTS.md` recordará ejecutarlos en local antes de fusionar cambios que los toquen.
