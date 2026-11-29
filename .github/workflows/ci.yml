@@ -1,0 +1,147 @@
+# Validates every pull request towards a development or release branch with the same checks as a local build.
+# It never runs on push, so merging a pull request does not run it again (see AGENTS.md).
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - 'develop/**'
+      - 'release/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run that is still in progress.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+  OPENSPEC_TELEMETRY: '0'
+
+jobs:
+  checks:
+    name: Version, format and build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Check the version against the target branch
+        env:
+          # The target branch of a pull request, or the selected branch of a manual run.
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: eng/check-version.sh "$TARGET_BRANCH"
+
+      - name: Restore
+        run: dotnet restore Simply.slnx
+
+      - name: Check formatting
+        run: dotnet format Simply.slnx --verify-no-changes --no-restore
+
+      - name: Build without warnings
+        run: dotnet build Simply.slnx -warnaserror --no-restore
+
+  test:
+    name: Tests (${{ matrix.simd }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The runtime default: the SIMD instructions of the runner CPU.
+          - simd: native
+            avx2: '1'
+          # Vector256 falls back to software, and an unchecked Avx2 or Fma call fails.
+          - simd: no-avx2
+            avx2: '0'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Show the runner CPU and its SIMD support
+        run: |
+          grep -m 1 'model name' /proc/cpuinfo
+          echo "Logical processors: $(nproc)"
+          echo "SIMD flags: $(grep -o -w -E 'avx2|fma|f16c|avx512f' /proc/cpuinfo | sort -u | tr '\n' ' ')"
+
+      - name: Build
+        run: dotnet build Simply.slnx
+
+      - name: Test
+        env:
+          DOTNET_EnableAVX2: ${{ matrix.avx2 }}
+        # The runners have no GPU and no models, so the tests that need them are excluded.
+        run: >-
+          dotnet test Simply.slnx --no-build
+          --filter-not-trait "Category=RequiresGpu"
+          --filter-not-trait "Category=RequiresModel"
+          --report-xunit-trx
+          --results-directory artifacts/test-results
+
+      - name: Upload the test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.simd }}
+          path: artifacts/test-results/
+          retention-days: 14
+
+  specs:
+    name: OpenSpec specs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # Keep this version in step with the OpenSpec CLI used locally (see AGENTS.md).
+      - name: Validate the specs and changes
+        run: npx --yes @fission-ai/openspec@2.1.1 validate --all --strict
+
+  # A single check that stays stable when jobs change, for a branch rule to require.
+  result:
+    name: CI result
+    if: always()
+    needs: [checks, test, specs]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [[ "$result" != "success" ]]; then
+              echo "::error title=CI result::At least one job did not succeed."
+              exit 1
+            fi
+          done

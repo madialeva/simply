@@ -121,7 +121,12 @@ requiere un cambio de OpenSpec aprobado y fija su versión en
    auditar `0 B` alojados en el *Managed Heap* y `[DisassemblyDiagnoser]` para
    inspeccionar el ensamblador SIMD emitido por el JIT; el *throughput* del
    motor (*prefill* y *decode* en tokens/s y ancho de banda efectivo en GB/s)
-   se medirá con `Stopwatch.GetTimestamp()` en la suite `model`.
+   se medirá con `Stopwatch.GetTimestamp()` en la suite `model`. Los tests que
+   necesitan una GPU de NVIDIA se marcan con `[Trait("Category", "RequiresGpu")]`
+   y los que necesitan un modelo descargado, con
+   `[Trait("Category", "RequiresModel")]`: el CI los excluye porque sus
+   *runners* no tienen ni lo uno ni lo otro, así que se ejecutan en local antes
+   de fusionar cualquier cambio que los toque.
 
 ## Organización del código
 
@@ -217,10 +222,16 @@ desde ella y se etiqueta `vX.Y.Z`; los *hotfixes* incrementan el dígito de
 parche. Cuando comienza un nuevo ciclo, se crea `develop/vX.Y.Z` a partir del
 tag publicado y pasa a ser la rama por defecto. La versión del programa vive
 como única fuente de verdad en `Directory.Build.props` (`<Version>`) y debe
-coincidir con el sufijo de la rama. El workflow de CI en GitHub Actions se
+coincidir con el sufijo de la rama; `eng/check-version.sh <rama>` lo comprueba,
+en local y en el CI. El workflow de CI en GitHub Actions se
 ejecuta únicamente al abrir o actualizar un Pull Request (`pull_request`) o bajo
 demanda (`workflow_dispatch`), **nunca** en el `push` posterior al hacer merge
-sobre `develop/vX.Y.Z`.
+sobre `develop/vX.Y.Z`. El workflow (`.github/workflows/ci.yml`) comprueba la
+versión, el formato, la compilación sin avisos, los tests (con las
+instrucciones SIMD del *runner* y con AVX2 desactivado) y las specs de
+OpenSpec, y resume el resultado en el check `CI result`. Fija la versión de la
+CLI de OpenSpec: cuando se actualiza la local, se actualiza también la del
+workflow.
 
 Cada cambio de OpenSpec se sigue en GitHub con este ciclo:
 
