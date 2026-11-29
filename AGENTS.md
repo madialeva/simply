@@ -126,7 +126,11 @@ requiere un cambio de OpenSpec aprobado y fija su versión en
    y los que necesitan un modelo descargado, con
    `[Trait("Category", "RequiresModel")]`: el CI los excluye porque sus
    *runners* no tienen ni lo uno ni lo otro, así que se ejecutan en local antes
-   de fusionar cualquier cambio que los toque.
+   de fusionar cualquier cambio que los toque. Los modelos se descargan con
+   `simply pull` (el catálogo está en `src/Simply.Core/Store/catalog.json`) y
+   los tests los obtienen por su nombre con
+   `ModelStore.Locate().GetDownloadedPath("qwen2.5-0.5b-instruct:f16")`, que
+   indica el comando `simply pull` que falta si el modelo no está descargado.
 
 ## Organización del código
 
@@ -134,7 +138,8 @@ El repositorio se estructura con los directorios estándar de ingeniería .NET:
 
 ```text
 eng/                         scripts de ingeniería, targets MSBuild (.targets) y lockfiles
-artifacts/                   salidas de build/herramientas y binarios descargados (ignorado en git)
+artifacts/                   salidas de build/herramientas, binarios descargados y
+                             modelos de referencia en models/ (ignorado en git)
 src/
 ├── Simply.Core/             núcleo del motor: GGUF, memoria nativa, tensores,
 │                            tokenizador, sampling, operadores CPU y backends
@@ -159,10 +164,11 @@ tests/
 Las dependencias fluyen `Simply.Cli -> Simply.Benchmarks -> Simply.Core` (y
 `Simply.Cli -> Simply.Core`). `Simply.Cli` genera un único
 ejecutable, `simply`, con subcomandos al estilo de `docker` (`simply bench`,
-más adelante `simply run`…); cada comando se añade cuando funciona, sin
-esqueletos en la ayuda. `Simply.Core` no depende de la interfaz de consola
-para que toda la lógica de parseo, tokenización, memoria y operadores
-matemáticos pueda probarse de forma aislada desde `Simply.Core.Tests`.
+`simply pull`, `simply list`, más adelante `simply run`…); cada comando se
+añade cuando funciona, sin esqueletos en la ayuda. `Simply.Core` no depende de
+la interfaz de consola para que toda la lógica de parseo, tokenización,
+memoria y operadores matemáticos pueda probarse de forma aislada desde
+`Simply.Core.Tests`.
 
 ## OpenSpec
 

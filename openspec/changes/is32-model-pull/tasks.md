@@ -14,9 +14,9 @@
 
 ## 3. simply pull and simply list
 
-- [ ] 3.1 Añadir `simply pull <nombre>:<etiqueta>` y `simply pull --all`, con progreso en la salida de errores (o solo líneas de inicio y fin si está redirigida), cancelación con Ctrl+C y códigos de salida según la spec; probar en `Simply.Cli.Tests` el análisis con nombre, con `--all`, con ambos y sin ninguno
-- [ ] 3.2 Añadir `simply list` con nombre, tamaño y estado de cada modelo; probar su análisis en `Simply.Cli.Tests`
-- [ ] 3.3 Verificar a mano contra Hugging Face:
+- [x] 3.1 Añadir `simply pull <nombre>:<etiqueta>` y `simply pull --all`, con progreso en la salida de errores (o solo líneas de inicio y fin si está redirigida), cancelación con Ctrl+C y códigos de salida según la spec; probar en `Simply.Cli.Tests` el análisis con nombre, con `--all`, con ambos y sin ninguno
+- [x] 3.2 Añadir `simply list` con nombre, tamaño y estado de cada modelo; probar su análisis en `Simply.Cli.Tests`
+- [x] 3.3 Verificar a mano contra Hugging Face:
   - `simply pull --all` deja los cuatro modelos en `artifacts/models/` con el SHA-256 del catálogo, y medir cuánto tarda en verificar el modelo F16 ya presente;
   - repetirlo no descarga nada;
   - un byte alterado provoca una descarga nueva;
@@ -24,7 +24,7 @@
   - `simply pull qwen2.5-0.5b-instruct:q2_k` falla enumerando las etiquetas;
   - `SIMPLY_MODELS_DIR` cambia el destino;
   - `simply list` refleja cada estado.
-- [ ] 3.4 Documentar `simply pull` y `simply list` en `README.md` y `AGENTS.md`, y actualizar la hoja de ruta: paso 2 de la Fase 0, los modelos de referencia (cómo se descargan y la nueva ubicación de stories260K) y el criterio del Hito 0 «Un solo comando descarga y verifica los modelos»; verificar `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
+- [x] 3.4 Documentar `simply pull` y `simply list` en `README.md` y `AGENTS.md`, y actualizar la hoja de ruta: paso 2 de la Fase 0, los modelos de referencia (cómo se descargan y la nueva ubicación de stories260K) y el criterio del Hito 0 «Un solo comando descarga y verifica los modelos»; verificar `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
 
 ## Workflow follow-up
 

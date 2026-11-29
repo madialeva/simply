@@ -19,5 +19,7 @@ internal static class SimplyCommand
     internal static RootCommand Create() => new("Simply, an LLM inference engine written from scratch in C# and CUDA.")
     {
         BenchCommand.Create(),
+        ListCommand.Create(),
+        PullCommand.Create(),
     };
 }

@@ -159,6 +159,7 @@ public sealed class ModelDownloader : IDisposable
                     $"the file at {entry.DownloadUri} does not match the catalog.");
             }
 
+            progress?.Report(new DownloadProgress(DownloadPhase.Downloading, received, entry.Size));
             var file = new FileStream(
                 partialPath, received == 0 ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.None, bufferSize: 0, useAsync: true);
             await using (file.ConfigureAwait(false))
@@ -239,6 +240,7 @@ public sealed class ModelDownloader : IDisposable
         {
             long total = file.Length;
             long done = 0;
+            progress?.Report(new DownloadProgress(DownloadPhase.Verifying, 0, total));
             byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
             try
             {

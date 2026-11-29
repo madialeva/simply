@@ -43,6 +43,7 @@ public sealed class ModelDownloaderTests : IDisposable
         Assert.Equal(_model.DownloadUri, request.RequestUri);
         Assert.Null(request.Headers.Range);
         Assert.Equal("simply/1.0.0", request.Headers.UserAgent.ToString());
+        Assert.Equal(new DownloadProgress(DownloadPhase.Downloading, 0, _content.Length), progress.Reports[0]);
         Assert.Equal(new DownloadProgress(DownloadPhase.Downloading, _content.Length, _content.Length), progress.Reports[^1]);
     }
 
@@ -87,8 +88,14 @@ public sealed class ModelDownloaderTests : IDisposable
         Assert.Equal(DownloadOutcome.Downloaded, outcome);
         AssertDownloaded();
         Assert.Equal("bytes=1000000-", Assert.Single(_server.Requests).Headers.Range?.ToString());
-        Assert.Contains(new DownloadProgress(DownloadPhase.Verifying, Received, Received), progress.Reports);
-        Assert.DoesNotContain(progress.Reports, report => report.Phase == DownloadPhase.Downloading && report.Completed <= Received);
+        Assert.Equal(
+            [
+                new DownloadProgress(DownloadPhase.Verifying, 0, Received),
+                new DownloadProgress(DownloadPhase.Verifying, Received, Received),
+                new DownloadProgress(DownloadPhase.Downloading, Received, _content.Length),
+            ],
+            progress.Reports[..3]);
+        Assert.All(progress.Reports[3..], report => Assert.True(report.Completed > Received));
     }
 
     [Fact]

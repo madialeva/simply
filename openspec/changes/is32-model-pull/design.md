@@ -132,6 +132,6 @@ El directorio se crea al descargar el primer modelo.
 
 - [Un repositorio de Hugging Face puede borrar o mover ficheros, como ya pasó con `ggml-org/models`] → La revisión fijada y el SHA-256 detectan cualquier cambio. Si un fichero desaparece, se busca en otra fuente con el mismo hash y se actualiza el catálogo.
 - [2,37 GB de disco y de descarga para el catálogo completo] → Cada modelo se descarga por separado, y `--all` es opcional.
-- [Calcular el SHA-256 de un fichero ya presente lleva tiempo] → Solo lo hace `simply pull`, no `simply list`. El tiempo real se medirá en la implementación.
+- [Calcular el SHA-256 de un fichero ya presente lleva tiempo] → Solo lo hace `simply pull`, no `simply list`. Medido en la implementación: 0,7 s para el F16 (1,27 GB), limitado por el SHA-256 a unos 1,8 GB/s.
 - [Un clon nuevo descarga de nuevo los modelos] → Es la consecuencia de guardarlos en el clon. `SIMPLY_MODELS_DIR` permite compartir una carpeta entre clones.
 - [La red y la CDN de Hugging Face pueden fallar a mitad de descarga] → La reanudación evita volver a empezar, y el error indica que basta con repetir el comando.
