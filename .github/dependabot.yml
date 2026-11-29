@@ -1,0 +1,49 @@
+# Weekly version updates for everything the repository pins, one grouped pull request per ecosystem.
+# A new version waits 7 days before it is proposed; security updates do not wait.
+# Dependabot pull requests skip the issue and OpenSpec workflow (see AGENTS.md).
+version: 2
+
+updates:
+  # The actions of .github/workflows, referenced by major version tag.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  # The .NET SDK pinned in global.json.
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      dotnet-sdk:
+        patterns: ['*']
+
+  # The NuGet packages of Directory.Packages.props and the tools of dotnet-tools.json.
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      nuget:
+        patterns: ['*']
+
+  # The OpenSpec CLI that CI uses to validate the specs.
+  - package-ecosystem: npm
+    directory: /eng/openspec
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      openspec:
+        patterns: ['*']

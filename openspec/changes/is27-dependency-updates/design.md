@@ -108,12 +108,13 @@ Se aplicarán solo si confirmas, igual que se hizo con la regla de rama. Complem
   - `actionlint` revisa el workflow modificado.
   - `npm ci` y la validación se ejecutan en local con el *lockfile*.
   - El script se prueba con la CLI alineada y con una versión distinta.
-  - `dependabot.yml` se valida contra su esquema de SchemaStore con `check-jsonschema` (ejecutado con `uvx`; esta herramienta descarga paquetes de PyPI, así que necesitará tu permiso).
+  - `dependabot.yml` se valida contra su esquema de SchemaStore con `check-jsonschema` (ejecutado con `uvx`, con tu permiso). El esquema es estricto y está al día: acepta `dotnet-sdk` y `cooldown`, y rechaza un ecosistema inventado y una opción mal escrita (comprobado).
 - **Después de fusionar:** Dependabot solo lee la configuración de la rama por defecto, así que su primera ejecución y sus primeros PR se comprueban tras la fusión, en la pestaña de Dependabot del grafo de dependencias.
 
 ## Risks / Trade-offs
 
 - [La configuración de Dependabot no se puede ejecutar antes de fusionar] → Se valida contra el esquema, y tras la fusión se revisa el registro de Dependabot. Si hay un error, se corrige en un PR pequeño.
+- [La documentación de Dependabot no dice si el ecosistema `nuget` reconoce las soluciones `.slnx` al buscar los proyectos (*sin verificar*)] → Se comprueba en su primera ejecución. Si no encuentra los proyectos, se listan sus directorios con `directories`.
 - [Un PR del SDK obliga a instalar el SDK nuevo en local, por `rollForward: latestFeature`] → Es el precio de fijar el SDK. `AGENTS.md` lo indicará, y el PR deja claro qué versión instalar.
 - [La CLI global de OpenSpec puede quedarse atrás del CI sin que nadie lo note] → `eng/check-openspec-version.sh` lo detecta, y `AGENTS.md` pide ejecutarlo tras fusionar un PR de OpenSpec.
 - [`BenchmarkDotNet` está en la serie 0.x, donde Dependabot trata un salto de 0.15 a 0.16 como menor aunque pueda romper la API] → Va en el PR agrupado de NuGet, y el CI lo valida. Si rompe, se aplaza con `ignore` o se adapta el código en un cambio aparte.

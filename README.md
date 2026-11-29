@@ -37,7 +37,7 @@ The reference model is [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2
 | Reference | llama.cpp (`llama-tokenize`, `llama-eval-callback`, `llama-perplexity`, `llama-bench`) | Oracle for tokens, intermediate tensors, perplexity and speed; never a dependency |
 | Build | .NET SDK and test runner set in `global.json`, `Simply.slnx`, Central Package Management, `Directory.Build.props`, `.editorconfig` with analyzers | Reproducible builds with warnings treated as errors |
 | Specs | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Spec-driven changes, stored in `openspec/` |
-| Project management | GitHub issues, milestones, Projects and pull requests; GitHub Actions | Planning, review, and continuous integration on every pull request |
+| Project management | GitHub issues, milestones, Projects and pull requests; GitHub Actions and Dependabot | Planning, review, and continuous integration on every pull request |
 | AI agents | [AGENTS.md](AGENTS.md) | Conventions for AI coding assistants |
 
 Production code only takes NuGet packages that provide generic infrastructure. Packages that implement pieces of the engine, such as inference runtimes, GGUF readers, tokenizers, quantizers or kernels, are deliberately left out.
@@ -89,6 +89,10 @@ dotnet run --project tests/Simply.Core.Tests -- --filter-class Simply.Core.Tests
 Every pull request towards a `develop/**` or `release/**` branch runs the [CI workflow](.github/workflows/ci.yml) in GitHub Actions, which repeats the checks above on Linux x64: the version against the target branch, formatting, a build without warnings, the tests and `openspec validate --all --strict`. The tests run twice, with the SIMD instructions of the runner CPU and with AVX2 disabled (`DOTNET_EnableAVX2=0`), so that the engine stays correct on any x64 CPU. A single `CI result` check sums up the run, and the test reports are kept as artifacts of each run.
 
 The runners have neither an NVIDIA GPU nor the models, so tests that need them carry the `Category=RequiresGpu` or `Category=RequiresModel` trait and are excluded from CI. Locally, `dotnet test Simply.slnx` runs them along with the rest, so run it before merging a change that touches them.
+
+### Dependency updates
+
+[Dependabot](.github/dependabot.yml) proposes weekly updates for everything the repository pins, one grouped pull request per ecosystem: the GitHub Actions of the workflows, the .NET SDK in `global.json`, the NuGet packages in `Directory.Packages.props` and the OpenSpec CLI in `eng/openspec/`. A new version waits seven days before it is proposed. Known-vulnerable NuGet packages already break the restore, because the SDK audits them and warnings are errors.
 
 ## Build from source
 
