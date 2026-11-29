@@ -5,16 +5,16 @@ using Simply.Core.Store;
 namespace Simply.Cli.Commands;
 
 /// <summary>
-/// Shows the progress of <c>simply pull</c> for one model.
+/// Shows the progress of verifying or downloading one model, for <c>simply pull</c> and <c>simply list --verify</c>.
 /// </summary>
 /// <remarks>
 /// On a terminal it redraws a single line every half second. When the output is redirected it writes one
 /// line when each phase starts and another when it ends, so that logs stay readable.
 /// </remarks>
-/// <param name="model">The model being pulled.</param>
+/// <param name="model">The model being verified or downloaded.</param>
 /// <param name="writer">Where the progress is written, usually the standard error.</param>
 /// <param name="interactive">Whether the writer is a terminal that can redraw a line.</param>
-internal sealed class PullProgress(ModelReference model, TextWriter writer, bool interactive) : IProgress<DownloadProgress>
+internal sealed class ModelProgress(ModelReference model, TextWriter writer, bool interactive) : IProgress<DownloadProgress>
 {
     private static readonly TimeSpan _redrawInterval = TimeSpan.FromSeconds(0.5);
 

@@ -125,7 +125,7 @@ Un paso completo cuesta unas 260 000 multiplicaciones, así que sirve para depur
 
 ### Descarga
 
-Los modelos se descargan con `simply pull <nombre>:<etiqueta>`, donde la etiqueta es el tipo de los pesos con su nombre en GGML. `simply pull --all` descarga todo el catálogo, y `simply list` muestra qué hay en disco:
+Los modelos se descargan con `simply pull <nombre>:<etiqueta>`, donde la etiqueta es el tipo de los pesos con su nombre en GGML. `simply pull --all` descarga todo el catálogo, `simply list` muestra qué hay en disco y `simply list --verify` comprueba además el SHA-256 de lo descargado, sin descargar nada (todo el catálogo en 1,5 s):
 
 | Referencia | Fichero | Tamaño |
 |---|---|---|

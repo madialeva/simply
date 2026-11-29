@@ -100,9 +100,10 @@ dotnet run --project tests/Simply.Core.Tests -- --filter-class Simply.Core.Tests
 dotnet run --project src/Simply.Cli -- list
 dotnet run --project src/Simply.Cli -- pull qwen2.5-0.5b-instruct:q4_0
 dotnet run --project src/Simply.Cli -- pull --all
+dotnet run --project src/Simply.Cli -- list --verify
 ```
 
-A model already on disk is only verified, and one that does not match the catalog is downloaded again. An interrupted download, by Ctrl+C or a network error, keeps its `.partial` file and resumes where it stopped the next time. `simply list` judges each model by the size of its file, without computing hashes.
+A model already on disk is only verified, and one that does not match the catalog is downloaded again. An interrupted download, by Ctrl+C or a network error, keeps its `.partial` file and resumes where it stopped the next time. `simply list` judges each model by the size of its file, which is instant. `simply list --verify` also computes the SHA-256 of the downloaded models without downloading anything, marks each one as `verified` or `damaged`, and exits with 1 if any is damaged; `simply pull` repairs it.
 
 The models go to `artifacts/models/` of the clone that contains the executable, or else of the clone that contains the current directory. Set `SIMPLY_MODELS_DIR` to keep them somewhere else, for example to share them between clones or to use a published `simply` outside a clone. Tests marked `Category=RequiresModel` find the models by name through `ModelStore`, and say which `simply pull` command downloads a missing one.
 

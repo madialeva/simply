@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace Simply.Core.Store;
 
 /// <summary>
@@ -87,6 +89,31 @@ public sealed class ModelStore
         }
 
         return file.Exists || File.Exists(GetPartialPath(entry)) ? ModelState.Incomplete : ModelState.Missing;
+    }
+
+    /// <summary>
+    /// Checks that a model is in the models directory with the size and the SHA-256 of the catalog.
+    /// </summary>
+    /// <param name="entry">The model.</param>
+    /// <param name="progress">Receives the progress of the hash computation, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Cancels the verification.</param>
+    /// <returns>
+    /// <see langword="true"/> if the file matches the catalog; <see langword="false"/> if it is missing or does not match.
+    /// </returns>
+    /// <remarks>
+    /// Only a file with the size of the catalog is read, so a file with any other size is rejected at once.
+    /// </remarks>
+    public async Task<bool> VerifyAsync(
+        ModelEntry entry, IProgress<DownloadProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        if (GetState(entry) != ModelState.Downloaded)
+        {
+            return false;
+        }
+
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        await FileHasher.HashAsync(GetPath(entry), hash, progress, cancellationToken).ConfigureAwait(false);
+        return Convert.ToHexStringLower(hash.GetHashAndReset()) == entry.Sha256;
     }
 
     /// <summary>

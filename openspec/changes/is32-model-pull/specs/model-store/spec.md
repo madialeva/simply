@@ -51,6 +51,17 @@ El repositorio SHALL contener un catálogo de modelos en el que cada entrada, id
 - **WHEN** una descarga se interrumpe y se vuelve a ejecutar `simply pull` para el mismo modelo
 - **THEN** la descarga continúa desde los bytes ya recibidos y el resultado final se verifica completo
 
+### Requirement: Listing with verification
+`simply list --verify` SHALL calcular además el SHA-256 de cada modelo descargado y mostrar si coincide con el catálogo, sin descargar nada, y MUST terminar con un código de salida distinto de `0` si alguno no coincide. Los modelos que faltan o están incompletos se muestran como sin `--verify` y no cambian el código de salida.
+
+#### Scenario: Intact models
+- **WHEN** se ejecuta `simply list --verify` con los modelos descargados intactos
+- **THEN** cada uno aparece como verificado y el proceso termina con código de salida `0`
+
+#### Scenario: Damaged model
+- **WHEN** un modelo descargado tiene el tamaño del catálogo pero no su SHA-256
+- **THEN** `simply list --verify` lo marca como dañado, indica el comando `simply pull` que lo descarga de nuevo y termina con un código de salida distinto de `0`
+
 ### Requirement: Models directory
 Los modelos SHALL guardarse en `artifacts/models/` del clon del repositorio. El clon es el que contiene el ejecutable o, si no lo hay, la carpeta actual; en ambos casos se reconoce por su `Simply.slnx`. La variable de entorno `SIMPLY_MODELS_DIR` MUST tener prioridad. Si no hay clon ni variable, la herramienta SHALL explicar cómo indicarlo y terminar con un código de salida distinto de `0`.
 

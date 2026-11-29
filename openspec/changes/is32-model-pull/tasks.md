@@ -26,6 +26,12 @@
   - `simply list` refleja cada estado.
 - [x] 3.4 Documentar `simply pull` y `simply list` en `README.md` y `AGENTS.md`, y actualizar la hoja de ruta: paso 2 de la Fase 0, los modelos de referencia (cómo se descargan y la nueva ubicación de stories260K) y el criterio del Hito 0 «Un solo comando descarga y verifica los modelos»; verificar `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
 
+## 4. simply list --verify
+
+- [x] 4.1 Mover el cálculo del SHA-256 de un fichero a un ayudante compartido y añadir `ModelStore.VerifyAsync` (tamaño y SHA-256 de un modelo, con progreso y cancelación); hacer que `ModelDownloader` lo use para un fichero ya presente; probar en `Simply.Core.Tests` un modelo que falta, uno con otro tamaño, uno con el tamaño correcto y otro hash, y uno válido
+- [x] 4.2 Añadir `--verify` a `simply list`: estados `verified` y `damaged` para los modelos descargados, progreso en la salida de errores, el `simply pull` que repara cada modelo dañado y código de salida `1` si hay alguno; probar en `Simply.Cli.Tests` el análisis y la salida con un catálogo de prueba (verificado, dañado y que falta, con y sin `--verify`); verificar a mano `simply list --verify` sobre los modelos descargados y con un byte alterado
+- [x] 4.3 Documentar `simply list --verify` en `README.md` y en la hoja de ruta; verificar `dotnet build Simply.slnx -warnaserror`, `dotnet test Simply.slnx`, `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
+
 ## Workflow follow-up
 
 - Hacer push y abrir el PR. El CI no descarga modelos: la descarga real se verificó en la tarea 3.3.

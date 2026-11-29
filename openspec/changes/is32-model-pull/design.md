@@ -48,6 +48,7 @@ Datos comprobados en la API pública de Hugging Face (29-11-2026):
   - `simply pull <nombre>:<etiqueta>`.
   - `simply pull --all`. Es incompatible con un nombre; System.CommandLine valida la combinación.
   - `simply list`, con nombre, tamaño y estado: descargado, falta o incompleto.
+  - `simply list --verify`, que además calcula el SHA-256 de los modelos descargados y los marca como verificados o dañados.
 
 ### 2. Catálogo como recurso incrustado en `Simply.Core`
 
@@ -116,7 +117,10 @@ El directorio se crea al descargar el primer modelo.
 ### 6. Salida de los comandos
 
 - **`simply pull`** muestra el progreso en la salida de errores: porcentaje, MB recibidos y MB/s, actualizados cada medio segundo. Si esa salida está redirigida, solo escribe una línea al empezar y otra al terminar. El resultado final va a la salida estándar.
-- **`simply list`** decide el estado solo por el tamaño, sin calcular hashes: verificar 2,37 GB cada vez sería lento. Es `simply pull` quien verifica.
+- **`simply list`** decide el estado solo por el tamaño, sin calcular hashes, para que listar sea inmediato.
+- **`simply list --verify`** calcula además el SHA-256 de cada modelo descargado, con el mismo progreso que `simply pull`, y lo marca como `verified` o `damaged`. Así se comprueban los modelos sin descargar nada; `simply pull` es quien repara.
+  - **Termina con código `1` si algún modelo está dañado,** e indica el `simply pull` que lo descarga de nuevo. Un modelo que falta o está incompleto no es un error: `list` muestra el catálogo, no exige tenerlo entero.
+  - **El cálculo del hash se comparte con `simply pull`:** `ModelStore.VerifyAsync` comprueba el tamaño y el SHA-256 de un modelo, y `ModelDownloader` lo usa para decidir si un fichero presente está al día.
 
 ### 7. Tests
 
@@ -132,6 +136,6 @@ El directorio se crea al descargar el primer modelo.
 
 - [Un repositorio de Hugging Face puede borrar o mover ficheros, como ya pasó con `ggml-org/models`] → La revisión fijada y el SHA-256 detectan cualquier cambio. Si un fichero desaparece, se busca en otra fuente con el mismo hash y se actualiza el catálogo.
 - [2,37 GB de disco y de descarga para el catálogo completo] → Cada modelo se descarga por separado, y `--all` es opcional.
-- [Calcular el SHA-256 de un fichero ya presente lleva tiempo] → Solo lo hace `simply pull`, no `simply list`. Medido en la implementación: 0,7 s para el F16 (1,27 GB), limitado por el SHA-256 a unos 1,8 GB/s.
+- [Calcular el SHA-256 de un fichero ya presente lleva tiempo] → Solo lo hacen `simply pull` y `simply list --verify`, no `simply list`. Medido en la implementación: 0,7 s para el F16 (1,27 GB), limitado por el SHA-256 a unos 1,8 GB/s.
 - [Un clon nuevo descarga de nuevo los modelos] → Es la consecuencia de guardarlos en el clon. `SIMPLY_MODELS_DIR` permite compartir una carpeta entre clones.
 - [La red y la CDN de Hugging Face pueden fallar a mitad de descarga] → La reanudación evita volver a empezar, y el error indica que basta con repetir el comando.

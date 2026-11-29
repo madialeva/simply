@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Simply.Core.Store;
 
 namespace Simply.Core.Tests.Store;
@@ -100,6 +101,30 @@ public sealed class ModelStoreTests : IDisposable
         Assert.Contains("simply pull stories260k:f32", exception.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task VerifyAsync_ChecksTheSizeAndTheHash()
+    {
+        byte[] content = [.. Enumerable.Range(0, 16).Select(i => (byte)i)];
+        var model = _model with { Sha256 = Convert.ToHexStringLower(SHA256.HashData(content)) };
+        var store = new ModelStore(_root.FullName);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        Assert.False(await store.VerifyAsync(model, cancellationToken: cancellationToken));
+
+        File.WriteAllBytes(store.GetPath(model), content[..15]);
+        Assert.False(await store.VerifyAsync(model, cancellationToken: cancellationToken));
+
+        byte[] damaged = (byte[])content.Clone();
+        damaged[^1] ^= 0xFF;
+        File.WriteAllBytes(store.GetPath(model), damaged);
+        Assert.False(await store.VerifyAsync(model, cancellationToken: cancellationToken));
+
+        File.WriteAllBytes(store.GetPath(model), content);
+        var reports = new List<DownloadProgress>();
+        Assert.True(await store.VerifyAsync(model, new SynchronousProgress(reports.Add), cancellationToken));
+        Assert.Equal(new DownloadProgress(DownloadPhase.Verifying, 16, 16), reports[^1]);
+    }
+
     private string CreateClone(string name)
     {
         string clone = Directory.CreateDirectory(Path.Combine(_root.FullName, name)).FullName;
@@ -109,4 +134,9 @@ public sealed class ModelStoreTests : IDisposable
 
     private static string ExecutableIn(string clone) =>
         Directory.CreateDirectory(Path.Combine(clone, "artifacts", "bin", "Simply.Cli", "debug")).FullName;
+
+    private sealed class SynchronousProgress(Action<DownloadProgress> report) : IProgress<DownloadProgress>
+    {
+        public void Report(DownloadProgress value) => report(value);
+    }
 }

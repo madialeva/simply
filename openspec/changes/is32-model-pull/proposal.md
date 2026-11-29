@@ -18,7 +18,7 @@ Hoy no hay forma de obtenerlos, y el Hito 0 pide que «un solo comando descargue
   - no vuelve a descargar un fichero que ya es válido;
   - sustituye uno que esté dañado;
   - falla con un código distinto de `0` si lo descargado no coincide con el catálogo.
-- **Nuevo comando `simply list`**, que muestra los modelos del catálogo, su tamaño y si ya están descargados.
+- **Nuevo comando `simply list`**, que muestra los modelos del catálogo, su tamaño y si ya están descargados. Con `--verify` calcula además el SHA-256 de los descargados y señala los que no coinciden con el catálogo, sin descargar nada.
 - **Catálogo versionado en el repositorio,** dentro de `Simply.Core`. Cada modelo fija el repositorio de Hugging Face, la revisión (el commit), el fichero, el tamaño y el SHA-256. Contenido inicial:
   - `qwen2.5-0.5b-instruct:f16`, `:q8_0` y `:q4_0`, de `Qwen/Qwen2.5-0.5B-Instruct-GGUF`;
   - `stories260k:f32`, de `ggml-org/test-model-stories260K`.

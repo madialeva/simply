@@ -74,7 +74,7 @@ public sealed class ModelDownloader : IDisposable
 
         string path = store.GetPath(entry);
         bool present = File.Exists(path);
-        if (present && await IsValidAsync(path, entry, progress, cancellationToken).ConfigureAwait(false))
+        if (present && await store.VerifyAsync(entry, progress, cancellationToken).ConfigureAwait(false))
         {
             return DownloadOutcome.UpToDate;
         }
@@ -100,19 +100,6 @@ public sealed class ModelDownloader : IDisposable
 
     /// <inheritdoc/>
     public void Dispose() => _client.Dispose();
-
-    private static async Task<bool> IsValidAsync(
-        string path, ModelEntry entry, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken)
-    {
-        if (new FileInfo(path).Length != entry.Size)
-        {
-            return false;
-        }
-
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        await HashFileAsync(path, hash, progress, cancellationToken).ConfigureAwait(false);
-        return Convert.ToHexStringLower(hash.GetHashAndReset()) == entry.Sha256;
-    }
 
     private async Task DownloadAsync(
         ModelEntry entry, string path, string partialPath, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken)
@@ -228,36 +215,6 @@ public sealed class ModelDownloader : IDisposable
             return 0;
         }
 
-        return await HashFileAsync(partialPath, hash, progress, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task<long> HashFileAsync(
-        string path, IncrementalHash hash, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken)
-    {
-        var file = new FileStream(
-            path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        await using (file.ConfigureAwait(false))
-        {
-            long total = file.Length;
-            long done = 0;
-            progress?.Report(new DownloadProgress(DownloadPhase.Verifying, 0, total));
-            byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
-            try
-            {
-                int read;
-                while ((read = await file.ReadAsync(buffer.AsMemory(0, BufferSize), cancellationToken).ConfigureAwait(false)) > 0)
-                {
-                    hash.AppendData(buffer, 0, read);
-                    done += read;
-                    progress?.Report(new DownloadProgress(DownloadPhase.Verifying, done, total));
-                }
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
-            }
-
-            return done;
-        }
+        return await FileHasher.HashAsync(partialPath, hash, progress, cancellationToken).ConfigureAwait(false);
     }
 }

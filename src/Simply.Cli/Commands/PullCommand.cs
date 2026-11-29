@@ -9,11 +9,6 @@ namespace Simply.Cli.Commands;
 internal static class PullCommand
 {
     /// <summary>
-    /// The exit code after Ctrl+C, as a shell reports a process stopped by SIGINT.
-    /// </summary>
-    private const int CancelledExitCode = 130;
-
-    /// <summary>
     /// Creates the command.
     /// </summary>
     /// <returns>The <c>pull</c> command.</returns>
@@ -71,14 +66,14 @@ internal static class PullCommand
         catch (ModelStoreException exception)
         {
             await Console.Error.WriteLineAsync(exception.Message).ConfigureAwait(false);
-            return 1;
+            return ExitCodes.Failure;
         }
 
         using var downloader = new ModelDownloader();
         int failures = 0;
         foreach (var entry in models)
         {
-            var progress = new PullProgress(entry.Reference, Console.Error, interactive: !Console.IsErrorRedirected);
+            var progress = new ModelProgress(entry.Reference, Console.Error, interactive: !Console.IsErrorRedirected);
             try
             {
                 var outcome = await downloader.PullAsync(entry, store, progress, cancellationToken).ConfigureAwait(false);
@@ -90,7 +85,7 @@ internal static class PullCommand
                 progress.Complete();
                 await Console.Error.WriteLineAsync(
                     $"Cancelled. Run 'simply pull {entry.Reference}' again to resume the download.").ConfigureAwait(false);
-                return CancelledExitCode;
+                return ExitCodes.Cancelled;
             }
             catch (Exception exception) when (exception is ModelStoreException or IOException or UnauthorizedAccessException)
             {
@@ -100,7 +95,7 @@ internal static class PullCommand
             }
         }
 
-        return failures == 0 ? 0 : 1;
+        return failures == 0 ? ExitCodes.Success : ExitCodes.Failure;
     }
 
     private static string Describe(ModelEntry entry, DownloadOutcome outcome, ModelStore store) => outcome switch
