@@ -34,7 +34,7 @@ The reference model is [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2
 | Testing | xUnit v3 on Microsoft.Testing.Platform | Unit tests and numerical checks, run with `dotnet test` or as a standalone executable |
 | Performance | BenchmarkDotNet behind `simply bench`, Nsight Systems (`nsys`), Nsight Compute (`ncu`) | Benchmark suites of the engine and the machine, GPU timelines and per-kernel metrics |
 | Models | GGUF files from Hugging Face | Weights, tokenizer and model metadata |
-| Reference | llama.cpp (`llama-tokenize`, `llama-eval-callback`, `llama-perplexity`, `llama-bench`) | Oracle for tokens, intermediate tensors, perplexity and speed; never a dependency |
+| Reference | llama.cpp v1.1.0 (`llama-tokenize`, `llama-eval-callback`, `llama-completion`, `llama-perplexity`, `llama-bench`, `llama-quantize`) | Oracle for tokens, intermediate tensors, generation, perplexity and speed; never a dependency |
 | Build | .NET SDK and test runner set in `global.json`, `Simply.slnx`, Central Package Management, `Directory.Build.props`, `.editorconfig` with analyzers | Reproducible builds with warnings treated as errors |
 | Specs | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Spec-driven changes, stored in `openspec/` |
 | Project management | GitHub issues, milestones, Projects and pull requests; GitHub Actions and Dependabot | Planning, review, and continuous integration on every pull request |
@@ -48,7 +48,8 @@ Production code only takes NuGet packages that provide generic infrastructure. P
 - .NET 10 SDK; the exact version is pinned in `global.json`.
 - From Phase 3 on: CUDA Toolkit 13.x, an NVIDIA driver that supports it, and a GPU with compute capability 7.5 (Turing) or newer. Development happens on an RTX 3050 Laptop GPU (Ampere, 4 GB).
 - About 2.4 GB of disk for the reference models.
-- Optional: llama.cpp built locally, for the tests that compare against it, and Node.js with the OpenSpec CLI for the spec workflow.
+- Optional, to build llama.cpp as the oracle: git, CMake 3.24 or later and GCC 14 (`gcc-toolset-14` on Oracle Linux 9), plus the CUDA Toolkit for its CUDA variant.
+- Optional: Node.js with the OpenSpec CLI for the spec workflow.
 
 ## Build and test
 
@@ -107,6 +108,27 @@ A model already on disk is only verified, and one that does not match the catalo
 
 The models go to `artifacts/models/` of the clone that contains the executable, or else of the clone that contains the current directory. Set `SIMPLY_MODELS_DIR` to keep them somewhere else, for example to share them between clones or to use a published `simply` outside a clone. Tests marked `Category=RequiresModel` find the models by name through `ModelStore`, and say which `simply pull` command downloads a missing one.
 
+### llama.cpp, the reference oracle
+
+Every milestone is checked against llama.cpp running the same model. llama.cpp is an external tool, never a dependency of the engine. `eng/llama.cpp/build.sh` builds the release pinned in [eng/llama.cpp/version.env](eng/llama.cpp/version.env), `v1.1.0`, in two variants under `artifacts/llama.cpp/`:
+
+| Variant | Tools | Used for |
+|---|---|---|
+| `cpu` | `artifacts/llama.cpp/cpu/bin/` | Numerical fixtures: no operation goes to the GPU |
+| `cuda` | `artifacts/llama.cpp/cuda/bin/` | Performance reference, built for the GPU of the machine |
+
+```bash
+eng/llama.cpp/build.sh       # both variants
+eng/llama.cpp/build.sh cpu   # only the CPU variant, without the CUDA Toolkit
+```
+
+- **Version:** the script downloads only the pinned commit, and refuses to build if the tag no longer points to it.
+- **Compiler:** both variants are built with GCC 14, which is also the host compiler of `nvcc`; the `nvcc` of CUDA 13.3 rejects any GCC later than 15. If `gcc` and `g++` in the `PATH` are another major version, run `source /opt/rh/gcc-toolset-14/enable` first, or point `CC` and `CXX` to GCC 14.
+- **Tools:** only the ones the oracle uses: `llama-tokenize`, `llama-eval-callback`, `llama-completion`, `llama-perplexity`, `llama-bench` and `llama-quantize`.
+- **Time:** the CPU variant takes about a minute and the CUDA variant about ten minutes, on 12 threads. Running the script again only rebuilds what changed.
+
+The outputs of the oracle are kept as small text fixtures in `tests/`. Each one starts with a header that records the llama.cpp version, commit, variant and compiler, the model with its SHA-256, and the command that produced it; the [roadmap](docs/engine-inferencia-roadmap.md) describes the format.
+
 ### Continuous integration
 
 Every pull request towards a `develop/**` or `release/**` branch runs the [CI workflow](.github/workflows/ci.yml) in GitHub Actions, which repeats the checks above on Linux x64: the version against the target branch, formatting, a build without warnings, the tests and `openspec validate --all --strict`. The tests run twice, with the SIMD instructions of the runner CPU and with AVX2 disabled (`DOTNET_EnableAVX2=0`), so that the engine stays correct on any x64 CPU. A single `CI result` check sums up the run, and the test reports are kept as artifacts of each run.
@@ -142,7 +164,7 @@ tests/                 xUnit tests for the core and for the command-line tool
 docs/                  roadmap and reviews (in Spanish), plus standalone examples
 openspec/              specs and change history
 eng/                   engineering scripts and MSBuild targets
-artifacts/             build outputs and downloaded models, not versioned
+artifacts/             build outputs, downloaded models and the llama.cpp builds, not versioned
 ```
 
 ## Working with OpenSpec
