@@ -100,13 +100,15 @@ En la versión `fp16`, las matrices están en F16 y los vectores (normalizacione
 
 **Embeddings atados.** Qwen2.5-0.5B comparte la matriz de embeddings de entrada y la de salida (`tie_word_embeddings`), pero el GGUF oficial guarda `output.weight` aparte; por eso declara 630 M parámetros en vez de 494 M. El cargador debe usar `output.weight` si existe y `token_embd.weight` si no, que es lo que hace llama.cpp.
 
-**Versión F32 para la Fase 2.** Con un GGUF en F32 el motor mapea los pesos y calcula sobre ellos sin convertir nada, y llama.cpp puede usar exactamente el mismo fichero. `llama-quantize` admite F32 como tipo de salida (comprobado en su código; el comando no se ha ejecutado):
+**Versión F32 para la Fase 2.** Con un GGUF en F32 el motor mapea los pesos y calcula sobre ellos sin convertir nada, y llama.cpp puede usar exactamente el mismo fichero. No se publica: la genera `eng/llama.cpp/derive-models.sh` con el `llama-quantize` de la variante `cpu` del oráculo:
 
 ```bash
 llama-quantize qwen2.5-0.5b-instruct-fp16.gguf qwen2.5-0.5b-instruct-f32.gguf F32
 ```
 
-El resultado ocupa unos 2,5 GB.
+- **En el catálogo** figura como `qwen2.5-0.5b-instruct:f32`, derivada de `qwen2.5-0.5b-instruct:f16`, con su tamaño (2 526 617 440 bytes) y su SHA-256.
+- **El script** compila llama.cpp y descarga el F16 si hace falta, genera el F32 en un par de segundos y lo comprueba contra el catálogo.
+- **Es reproducible.** El resultado es idéntico byte a byte en cada ejecución y con el `llama-quantize` de las dos variantes, porque la conversión no escribe marcas de tiempo (comprobado).
 
 ### stories260K, un banco de pruebas mínimo (opcional)
 
@@ -129,39 +131,81 @@ Los modelos se descargan con `simply pull <nombre>:<etiqueta>`, donde la etiquet
 
 | Referencia | Fichero | Tamaño |
 |---|---|---|
+| `qwen2.5-0.5b-instruct:f32` | `qwen2.5-0.5b-instruct-f32.gguf` | 2,53 GB, derivado del F16 |
 | `qwen2.5-0.5b-instruct:f16` | `qwen2.5-0.5b-instruct-fp16.gguf` | 1,27 GB |
 | `qwen2.5-0.5b-instruct:q8_0` | `qwen2.5-0.5b-instruct-q8_0.gguf` | 676 MB |
 | `qwen2.5-0.5b-instruct:q4_0` | `qwen2.5-0.5b-instruct-q4_0.gguf` | 429 MB |
 | `stories260k:f32` | `stories260K-f32.gguf` | 1,2 MB |
 
-- **Catálogo.** Está en `src/Simply.Core/Store/catalog.json`, incrustado en `Simply.Core`. Fija para cada modelo el repositorio de Hugging Face, la revisión (un commit), el fichero, el tamaño y el SHA-256. Los modelos de la Fase 4 y la versión F32 derivada de Qwen se añadirán cuando hagan falta.
+- **Catálogo.** Está en `src/Simply.Core/Store/catalog.json`, incrustado en `Simply.Core`. Fija para cada modelo su origen, el fichero, el tamaño y el SHA-256. El origen es uno de dos:
+  - el repositorio de Hugging Face y la revisión (un commit) de la que se descarga;
+  - el modelo del catálogo del que se deriva con el oráculo, como la versión F32.
+
+  Los modelos de la Fase 4 se añadirán cuando hagan falta (#36).
+- **Modelos derivados.** `simply pull` no los descarga ni los genera: los verifica si están y, si no, indica que los genera `eng/llama.cpp/derive-models.sh`. `simply pull --all` se salta un derivado que no está en disco, sin fallar por ello.
 - **Verificación.** Una descarga solo se da por buena si coinciden el tamaño y el SHA-256. Un modelo ya presente solo se verifica: el F16 tarda 0,7 s, limitado por el SHA-256 (unos 1,8 GB/s) y no por el disco. Uno que no coincide se descarga de nuevo, y una descarga interrumpida se reanuda desde donde quedó.
 - **Ubicación.** Los modelos se guardan en `artifacts/models/` del clon, que git ignora, o en la carpeta de `SIMPLY_MODELS_DIR`. Los tests `RequiresModel` los encuentran por su nombre con `ModelStore`.
 
 ## El oráculo: llama.cpp
 
+llama.cpp está fijado en `v1.1.0`, su última versión estable (26-11-2026). `eng/llama.cpp/version.env` guarda la etiqueta, su commit (`171527522610996f5f0acf12334e185156ca8f44`) y la versión mayor de GCC con que se compila.
+
+`eng/llama.cpp/build.sh` lo compila en dos variantes, cada una con sus herramientas en `bin/`:
+
+- **`artifacts/llama.cpp/cpu/`,** sin ningún backend de GPU (`--list-devices` no muestra ninguno). Genera los fixtures numéricos.
+- **`artifacts/llama.cpp/cuda/`,** compilada para la GPU de la máquina. Es la referencia de rendimiento.
+
+Detalles de la compilación:
+
+- **Compilador.** Las dos variantes se compilan con GCC 14, que también es el compilador anfitrión de `nvcc`. El `nvcc` de CUDA 13.3 rechaza cualquier GCC posterior a la 15 (comprobado).
+- **Herramientas.** Solo se compilan las seis de la tabla. `llama-cli` queda fuera: en `v1.1.0` es un cliente de chat montado sobre el servidor, y `llama-completion` ya genera texto sin interacción.
+- **Tiempo.** Con 12 hilos, la variante `cpu` tarda en torno a un minuto y la `cuda`, unos diez. Ocupan 49 MB y 178 MB, y las fuentes, 237 MB.
+
 | Herramienta | Para qué sirve |
 |---|---|
 | `llama-tokenize` | IDs de los tokens de un texto. Opciones: `-p`, `-f` o `--stdin` para la entrada, `--ids`, `--no-bos` y `--no-parse-special` para tratar los tokens especiales como texto |
 | `llama-eval-callback` | Imprime cada tensor intermedio del grafo con su nombre (`attn_norm-0`, `Qcur-0`…), su forma, unos pocos valores de los extremos con 4 decimales y su suma. Basta para localizar la primera operación que se desvía |
-| `llama-completion` y `llama-cli` | Generación; con temperatura 0 es *greedy* |
+| `llama-completion` | Generación sin interacción (`-no-cnv`); con `--temp 0` es *greedy* |
 | `llama-perplexity` | Perplejidad sobre un texto: la medida de calidad de la cuantización |
 | `llama-bench` | Velocidad de *prefill* y de decodificación: la referencia a la que acercarse |
 | `llama-quantize` | Conversión entre tipos: F32, F16, Q8_0, Q4_0… |
 
-Los nombres de las herramientas y sus opciones se han comprobado en el código fuente de llama.cpp, pero ninguna se ha ejecutado todavía en este equipo. Ejemplos orientativos:
+Estas órdenes se han ejecutado en este equipo con la variante `cpu` (comprobado):
 
 ```bash
-llama-tokenize -m artifacts/models/qwen2.5-0.5b-instruct-fp16.gguf -p "Hola mundo" --ids
-llama-eval-callback -m artifacts/models/qwen2.5-0.5b-instruct-f32.gguf -p "Hola mundo"
-llama-perplexity -m artifacts/models/qwen2.5-0.5b-instruct-q4_0.gguf -f texto.txt
-llama-bench -m artifacts/models/qwen2.5-0.5b-instruct-q4_0.gguf
+bin=artifacts/llama.cpp/cpu/bin
+models=artifacts/models
+$bin/llama-tokenize -m $models/qwen2.5-0.5b-instruct-fp16.gguf -p "Hola mundo" --ids --log-disable
+$bin/llama-eval-callback -m $models/qwen2.5-0.5b-instruct-f32.gguf -p "Hola mundo" -n 1
+$bin/llama-completion -m $models/qwen2.5-0.5b-instruct-q4_0.gguf -p "La capital de Francia es" -n 16 --temp 0 -no-cnv
+$bin/llama-perplexity -m $models/qwen2.5-0.5b-instruct-q4_0.gguf -f texto.txt -c 128 --chunks 4
+$bin/llama-bench -m $models/qwen2.5-0.5b-instruct-q4_0.gguf
 ```
+
+Qué se observó:
+
+- **`llama-tokenize`:**
+  - «Hola mundo» da `[68012, 28352]`;
+  - con `--no-parse-special`, `<|im_start|>` deja de ser el token especial 151644 y se convierte en seis tokens de texto;
+  - `--no-bos` solo cambia algo en modelos con token de inicio, como stories260K, que antepone el 1. Qwen no lo tiene.
+- **`llama-eval-callback`** imprime, para cada tensor, su nombre, la operación que lo produce, su forma, unos valores con 4 decimales y su suma: 825 tensores para «Hola mundo» en una pasada. No admite `--no-warmup`.
+- **`llama-completion`** con `--temp 0` genera el mismo texto en cada ejecución.
+- **`llama-perplexity`** necesita al menos dos contextos de texto; `-c 128 --chunks 4` basta para probarla.
+- **`llama-bench`** indica en cada fila el backend: `CPU` en la variante `cpu` y `CUDA` en la `cuda`, que lleva todas las capas a la GPU sin más opciones.
 
 Buenas prácticas:
 
-- **Fija el commit de llama.cpp** y anótalo, junto con el SHA-256 del modelo, en cada fixture que generes con él.
-- **Compílalo dos veces.** Una versión solo para CPU genera los fixtures numéricos sin que ninguna operación vaya a la GPU; otra con CUDA sirve de referencia de rendimiento.
+- **Versión fijada.** Cambiar la etiqueta, el commit o la versión mayor de GCC de `eng/llama.cpp/version.env` obliga a regenerar los fixtures y los modelos derivados. Es una decisión explícita, que no propone Dependabot.
+- **Dos compilaciones.** La variante `cpu` genera los fixtures numéricos sin que ninguna operación vaya a la GPU; la `cuda` sirve de referencia de rendimiento.
+- **Cabecera de los fixtures.** Cada fixture empieza con tres líneas que registran de dónde sale: la versión, el commit, la variante y el compilador de llama.cpp; el modelo con su SHA-256; y la orden, que cita el modelo por el nombre de su fichero. Por ejemplo:
+
+  ```text
+  # llama.cpp v1.1.0 171527522610996f5f0acf12334e185156ca8f44 cpu gcc-14.2.1
+  # model qwen2.5-0.5b-instruct:f16 8e0ae26000627ed62de0e78e41860af70094558b9d2913385c842a6aa06cf3fc
+  # command llama-tokenize -m qwen2.5-0.5b-instruct-fp16.gguf -p "Hola mundo" --ids
+  ```
+
+  Con ella, un test puede comprobar que el modelo sigue siendo el del catálogo, y se sabe qué fixtures hay que regenerar al cambiar de versión.
 - **Ten en cuenta cómo calcula.** En CPU, llama.cpp multiplica los pesos F16 por activaciones en F32, y para Q4_0 cuantiza antes las activaciones a Q8_0 (comprobado en `ggml/src/ggml-cpu/ggml-cpu.c`). Fija las tolerancias sabiéndolo.
 - **Versiona las salidas, no los modelos.** Las salidas del oráculo se guardan como fixtures de texto pequeños en `tests/`.
 
@@ -175,13 +219,14 @@ Buenas prácticas:
 
 1. **CI** en GitHub Actions ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)), solo con `pull_request` y `workflow_dispatch`. Comprueba la versión frente a la rama destino (`eng/check-version.sh`), `dotnet format --verify-no-changes`, `dotnet build -warnaserror`, `dotnet test` y `openspec validate --all --strict`. Los tests se ejecutan con las instrucciones SIMD del *runner* y con AVX2 desactivado (`DOTNET_EnableAVX2=0`), para detectar intrínsecos usados sin comprobar si la CPU los admite. Los *runners* no tienen modelos ni GPU, así que excluye los tests marcados con los *traits* `Category=RequiresModel` y `Category=RequiresGpu` (`--filter-not-trait`). El *runner* del primer PR fue un Xeon Platinum 8573C con AVX-512 (comprobado), así que la configuración de la máquina de desarrollo, AVX2 sin AVX-512, solo se prueba en local. Los tests corren sobre Microsoft.Testing.Platform: si el filtro deja un proyecto sin tests, ese proyecto termina con el código de salida 8 y `dotnet test` falla, salvo que se añada `--ignore-exit-code 8` (comprobado).
 2. **Descarga de modelos** con `simply pull`, que deja los modelos de referencia en `artifacts/models/` y verifica su tamaño y su SHA-256 contra el catálogo (ver [Descarga](#descarga)). El catálogo completo, unos 2,37 GB, se descargó en 41 s.
-3. **llama.cpp** compilado en sus dos variantes, con el commit fijado.
+3. **llama.cpp** fijado en `v1.1.0` y compilado en sus dos variantes con `eng/llama.cpp/build.sh` (ver [El oráculo: llama.cpp](#el-oráculo-llamacpp)).
 4. **Medición del hardware**: ancho de banda de RAM y VRAM con microbenchmarks propios, y velocidad de llama.cpp con `llama-bench`. El de RAM lo mide `simply bench memory`, que lee bloques del tamaño de L2, L3 y RAM con un hilo y con todos; compara la cifra de RAM con todos los hilos con la tabla de techos. Un solo hilo no satura la RAM.
 
 **Hito 0.**
 
 - [x] El CI valida cada PR.
 - [x] Un solo comando descarga y verifica los modelos.
+- [x] llama.cpp está compilado en la versión fijada, en CPU y en CUDA, y sus herramientas funcionan.
 - [ ] Has medido tú mismo el ancho de banda de RAM y VRAM, y la tabla de techos de este documento está confirmada o corregida.
 - [ ] Las cifras de `llama-bench` para Qwen2.5-0.5B en F16 y Q4_0, en CPU y en GPU, están anotadas.
 

@@ -130,7 +130,15 @@ requiere un cambio de OpenSpec aprobado y fija su versión en
    `simply pull` (el catálogo está en `src/Simply.Core/Store/catalog.json`) y
    los tests los obtienen por su nombre con
    `ModelStore.Locate().GetDownloadedPath("qwen2.5-0.5b-instruct:f16")`, que
-   indica el comando `simply pull` que falta si el modelo no está descargado.
+   indica cómo obtenerlo si no está. El modelo F32
+   (`qwen2.5-0.5b-instruct:f32`) no se descarga: es un modelo derivado del
+   catálogo que genera `eng/llama.cpp/derive-models.sh` con el oráculo.
+   Los fixtures del oráculo se generan con la variante `cpu` de llama.cpp, que
+   compila `eng/llama.cpp/build.sh` en `artifacts/llama.cpp/cpu/bin/` con la
+   versión y el compilador fijados en `eng/llama.cpp/version.env`. Cada fixture
+   empieza con una cabecera que registra la versión, el commit, la variante y
+   el compilador de llama.cpp, el modelo con su SHA-256 y la orden que lo
+   generó (formato en la hoja de ruta, sección «El oráculo: llama.cpp»).
 
 ## Organización del código
 
@@ -138,8 +146,9 @@ El repositorio se estructura con los directorios estándar de ingeniería .NET:
 
 ```text
 eng/                         scripts de ingeniería, targets MSBuild (.targets) y lockfiles
-artifacts/                   salidas de build/herramientas, binarios descargados y
-                             modelos de referencia en models/ (ignorado en git)
+artifacts/                   salidas de build/herramientas, binarios descargados,
+                             modelos de referencia en models/ y el oráculo
+                             llama.cpp en llama.cpp/ (ignorado en git)
 src/
 ├── Simply.Core/             núcleo del motor: GGUF, memoria nativa, tensores,
 │                            tokenizador, sampling, operadores CPU y backends

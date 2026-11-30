@@ -34,7 +34,7 @@ The reference model is [Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2
 | Testing | xUnit v3 on Microsoft.Testing.Platform | Unit tests and numerical checks, run with `dotnet test` or as a standalone executable |
 | Performance | BenchmarkDotNet behind `simply bench`, Nsight Systems (`nsys`), Nsight Compute (`ncu`) | Benchmark suites of the engine and the machine, GPU timelines and per-kernel metrics |
 | Models | GGUF files from Hugging Face | Weights, tokenizer and model metadata |
-| Reference | llama.cpp (`llama-tokenize`, `llama-eval-callback`, `llama-perplexity`, `llama-bench`) | Oracle for tokens, intermediate tensors, perplexity and speed; never a dependency |
+| Reference | llama.cpp v1.1.0 (`llama-tokenize`, `llama-eval-callback`, `llama-completion`, `llama-perplexity`, `llama-bench`, `llama-quantize`) | Oracle for tokens, intermediate tensors, generation, perplexity and speed; never a dependency |
 | Build | .NET SDK and test runner set in `global.json`, `Simply.slnx`, Central Package Management, `Directory.Build.props`, `.editorconfig` with analyzers | Reproducible builds with warnings treated as errors |
 | Specs | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Spec-driven changes, stored in `openspec/` |
 | Project management | GitHub issues, milestones, Projects and pull requests; GitHub Actions and Dependabot | Planning, review, and continuous integration on every pull request |
@@ -47,8 +47,9 @@ Production code only takes NuGet packages that provide generic infrastructure. P
 - Linux x64.
 - .NET 10 SDK; the exact version is pinned in `global.json`.
 - From Phase 3 on: CUDA Toolkit 13.x, an NVIDIA driver that supports it, and a GPU with compute capability 7.5 (Turing) or newer. Development happens on an RTX 3050 Laptop GPU (Ampere, 4 GB).
-- About 2.4 GB of disk for the reference models.
-- Optional: llama.cpp built locally, for the tests that compare against it, and Node.js with the OpenSpec CLI for the spec workflow.
+- About 2.4 GB of disk for the downloaded reference models, and 2.5 GB more for the F32 model derived with llama.cpp.
+- Optional, to build llama.cpp as the oracle: git, CMake 3.24 or later and GCC 14 (`gcc-toolset-14` on Oracle Linux 9), plus the CUDA Toolkit for its CUDA variant.
+- Optional: Node.js with the OpenSpec CLI for the spec workflow.
 
 ## Build and test
 
@@ -87,10 +88,11 @@ dotnet run --project tests/Simply.Core.Tests -- --filter-class Simply.Core.Tests
 
 ### Reference models
 
-`simply pull` downloads the reference models from Hugging Face and verifies them. The catalog, [src/Simply.Core/Store/catalog.json](src/Simply.Core/Store/catalog.json), pins each model to a commit of its repository, a size and a SHA-256, and a download only counts when both match. Models are named `<name>:<tag>`, where the tag is the type of the weights with its GGML name:
+`simply pull` downloads the reference models from Hugging Face and verifies them. The catalog, [src/Simply.Core/Store/catalog.json](src/Simply.Core/Store/catalog.json), pins each model to its origin, a size and a SHA-256, and a model only counts when both match. The origin is a commit of a Hugging Face repository or, for a derived model, the catalog model that llama.cpp converts. Models are named `<name>:<tag>`, where the tag is the type of the weights with its GGML name:
 
-| Model | Size | Repository |
+| Model | Size | Origin |
 |---|---|---|
+| `qwen2.5-0.5b-instruct:f32` | 2.53 GB | Derived from `qwen2.5-0.5b-instruct:f16` with llama.cpp |
 | `qwen2.5-0.5b-instruct:f16` | 1.27 GB | [Qwen/Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) |
 | `qwen2.5-0.5b-instruct:q8_0` | 675.7 MB | [Qwen/Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) |
 | `qwen2.5-0.5b-instruct:q4_0` | 428.7 MB | [Qwen/Qwen2.5-0.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) |
@@ -106,6 +108,37 @@ dotnet run --project src/Simply.Cli -- list --verify
 A model already on disk is only verified, and one that does not match the catalog is downloaded again. An interrupted download, by Ctrl+C or a network error, keeps its `.partial` file and resumes where it stopped the next time. `simply list` judges each model by the size of its file, which is instant. `simply list --verify` also computes the SHA-256 of the downloaded models without downloading anything, marks each one as `verified` or `damaged`, and exits with 1 if any is damaged; `simply pull` repairs it.
 
 The models go to `artifacts/models/` of the clone that contains the executable, or else of the clone that contains the current directory. Set `SIMPLY_MODELS_DIR` to keep them somewhere else, for example to share them between clones or to use a published `simply` outside a clone. Tests marked `Category=RequiresModel` find the models by name through `ModelStore`, and say which `simply pull` command downloads a missing one.
+
+### llama.cpp, the reference oracle
+
+Every milestone is checked against llama.cpp running the same model. llama.cpp is an external tool, never a dependency of the engine. `eng/llama.cpp/build.sh` builds the release pinned in [eng/llama.cpp/version.env](eng/llama.cpp/version.env), `v1.1.0`, in two variants under `artifacts/llama.cpp/`:
+
+| Variant | Tools | Used for |
+|---|---|---|
+| `cpu` | `artifacts/llama.cpp/cpu/bin/` | Numerical fixtures: no operation goes to the GPU |
+| `cuda` | `artifacts/llama.cpp/cuda/bin/` | Performance reference, built for the GPU of the machine |
+
+```bash
+eng/llama.cpp/build.sh       # both variants
+eng/llama.cpp/build.sh cpu   # only the CPU variant, without the CUDA Toolkit
+```
+
+- **Version:** the script downloads only the pinned commit, and refuses to build if the tag no longer points to it.
+- **Compiler:** both variants are built with GCC 14, which is also the host compiler of `nvcc`; the `nvcc` of CUDA 13.3 rejects any GCC later than 15. If `gcc` and `g++` in the `PATH` are another major version, run `source /opt/rh/gcc-toolset-14/enable` first, or point `CC` and `CXX` to GCC 14.
+- **Tools:** only the ones the oracle uses: `llama-tokenize`, `llama-eval-callback`, `llama-completion`, `llama-perplexity`, `llama-bench` and `llama-quantize`.
+- **Time:** the CPU variant takes about a minute and the CUDA variant about ten minutes, on 12 threads. Running the script again only rebuilds what changed.
+
+The F32 version of Qwen2.5-0.5B-Instruct, which Phase 2 computes on, is not published.
+
+```bash
+eng/llama.cpp/derive-models.sh
+```
+
+- **What it does:** generates `qwen2.5-0.5b-instruct:f32` from the F16 model with `llama-quantize` of the CPU variant, and checks it against the catalog. It builds llama.cpp and downloads the F16 model when needed.
+- **Reproducible:** the result is byte-identical on every run.
+- **With `simply pull`:** it only verifies a derived model, and `simply pull --all` skips one that is not on disk.
+
+The outputs of the oracle are kept as small text fixtures in `tests/`. Each one starts with a header that records the llama.cpp version, commit, variant and compiler, the model with its SHA-256, and the command that produced it; the [roadmap](docs/engine-inferencia-roadmap.md) describes the format.
 
 ### Continuous integration
 
@@ -142,7 +175,7 @@ tests/                 xUnit tests for the core and for the command-line tool
 docs/                  roadmap and reviews (in Spanish), plus standalone examples
 openspec/              specs and change history
 eng/                   engineering scripts and MSBuild targets
-artifacts/             build outputs and downloaded models, not versioned
+artifacts/             build outputs, downloaded models and the llama.cpp builds, not versioned
 ```
 
 ## Working with OpenSpec

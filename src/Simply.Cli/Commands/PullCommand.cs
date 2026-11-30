@@ -29,7 +29,7 @@ internal static class PullCommand
         });
         var all = new Option<bool>("--all")
         {
-            Description = "Download every model of the catalog.",
+            Description = "Download every model of the catalog. Derived models, which llama.cpp generates, are only verified when they are on disk.",
         };
         var pull = new Command(
             "pull",
@@ -49,48 +49,100 @@ internal static class PullCommand
                     : "Give a model as <name>:<tag>, or --all to download the whole catalog.");
             }
         });
-        pull.SetAction((parseResult, cancellationToken) =>
-            RunAsync(parseResult.GetValue(model), parseResult.GetValue(all), cancellationToken));
+        pull.SetAction(async (parseResult, cancellationToken) =>
+        {
+            ModelStore store;
+            try
+            {
+                store = ModelStore.Locate();
+            }
+            catch (ModelStoreException exception)
+            {
+                await Console.Error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                return ExitCodes.Failure;
+            }
+
+            using var downloader = new ModelDownloader();
+            return await RunAsync(
+                ModelCatalog.Default,
+                store,
+                downloader,
+                parseResult.GetValue(model),
+                parseResult.GetValue(all),
+                Console.Out,
+                Console.Error,
+                interactive: !Console.IsErrorRedirected,
+                cancellationToken).ConfigureAwait(false);
+        });
         return pull;
     }
 
-    private static async Task<int> RunAsync(string? reference, bool all, CancellationToken cancellationToken)
+    /// <summary>
+    /// Pulls one model, or the whole catalog, into a models directory.
+    /// </summary>
+    /// <param name="catalog">The catalog.</param>
+    /// <param name="store">The models directory.</param>
+    /// <param name="downloader">Downloads and verifies the models.</param>
+    /// <param name="reference">The model to pull, as <c>&lt;name&gt;:&lt;tag&gt;</c>, or <see langword="null"/> with <paramref name="all"/>.</param>
+    /// <param name="all">Whether to pull every model of the catalog.</param>
+    /// <param name="output">Where the result of each model is written.</param>
+    /// <param name="error">Where the progress and the problems are written.</param>
+    /// <param name="interactive">Whether <paramref name="error"/> is a terminal that can redraw a line.</param>
+    /// <param name="cancellationToken">Cancels the pull; a partial download stays on disk.</param>
+    /// <returns>
+    /// The exit code: <c>1</c> if a model could not be pulled, <c>130</c> if cancelled, otherwise <c>0</c>. With
+    /// <paramref name="all"/>, a derived model that is not on disk is reported but is not a failure.
+    /// </returns>
+    internal static async Task<int> RunAsync(
+        ModelCatalog catalog,
+        ModelStore store,
+        ModelDownloader downloader,
+        string? reference,
+        bool all,
+        TextWriter output,
+        TextWriter error,
+        bool interactive,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<ModelEntry> models;
-        ModelStore store;
         try
         {
-            models = all ? ModelCatalog.Default.Models : [ModelCatalog.Default.Find(reference!)];
-            store = ModelStore.Locate();
+            models = all ? catalog.Models : [catalog.Find(reference!)];
         }
         catch (ModelStoreException exception)
         {
-            await Console.Error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+            await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
             return ExitCodes.Failure;
         }
 
-        using var downloader = new ModelDownloader();
         int failures = 0;
         foreach (var entry in models)
         {
-            var progress = new ModelProgress(entry.Reference, Console.Error, interactive: !Console.IsErrorRedirected);
+            // Whoever pulls the whole catalog may not have llama.cpp, which generates the derived models.
+            if (all && entry.IsDerived && !File.Exists(store.GetPath(entry)))
+            {
+                await error.WriteLineAsync($"Skipping {entry.Reference}, which is not on disk. {entry.HowToObtain}").ConfigureAwait(false);
+                continue;
+            }
+
+            var progress = new ModelProgress(entry.Reference, error, interactive);
             try
             {
                 var outcome = await downloader.PullAsync(entry, store, progress, cancellationToken).ConfigureAwait(false);
                 progress.Complete();
-                await Console.Out.WriteLineAsync(Describe(entry, outcome, store)).ConfigureAwait(false);
+                await output.WriteLineAsync(Describe(entry, outcome, store)).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 progress.Complete();
-                await Console.Error.WriteLineAsync(
+                await error.WriteLineAsync(
                     $"Cancelled. Run 'simply pull {entry.Reference}' again to resume the download.").ConfigureAwait(false);
                 return ExitCodes.Cancelled;
             }
             catch (Exception exception) when (exception is ModelStoreException or IOException or UnauthorizedAccessException)
             {
                 progress.Complete();
-                await Console.Error.WriteLineAsync(exception.Message).ConfigureAwait(false);
+                await error.WriteLineAsync(exception.Message).ConfigureAwait(false);
                 failures++;
             }
         }

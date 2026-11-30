@@ -6,7 +6,7 @@ namespace Simply.Core.Tests.Store;
 public sealed class ModelStoreTests : IDisposable
 {
     private static readonly ModelEntry _model =
-        new("tiny", "f32", "owner/repo", new string('a', 40), "tiny-f32.gguf", 16, new string('b', 64));
+        new("tiny", "f32", "tiny-f32.gguf", 16, new string('b', 64), Repository: "owner/repo", Revision: new string('a', 40));
 
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("simply-store-tests-");
 
@@ -99,6 +99,19 @@ public sealed class ModelStoreTests : IDisposable
         var exception = Assert.Throws<ModelStoreException>(() => store.GetDownloadedPath("stories260k:f32"));
 
         Assert.Contains("simply pull stories260k:f32", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GetDownloadedPath_DerivedModelNotGenerated_GivesTheScript()
+    {
+        var store = new ModelStore(_root.FullName);
+        var derived = _model with { Tag = "f16", FileName = "tiny-f16.gguf", Repository = null, Revision = null, DerivedFrom = "tiny:f32" };
+
+        var exception = Assert.Throws<ModelStoreException>(() => store.GetDownloadedPath(derived));
+
+        Assert.Contains("derived from tiny:f32", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(ModelEntry.DeriveScript, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("simply pull", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

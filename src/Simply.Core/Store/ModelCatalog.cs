@@ -5,8 +5,8 @@ using System.Text.RegularExpressions;
 namespace Simply.Core.Store;
 
 /// <summary>
-/// The catalog of reference models: every model <c>simply pull</c> can download, pinned to a revision,
-/// a size and a SHA-256.
+/// The catalog of reference models: every model Simply works with, pinned to its origin, a size and a SHA-256.
+/// Most are downloaded from a pinned revision; the derived ones are generated from another model of the catalog.
 /// </summary>
 /// <remarks>
 /// The catalog ships inside the assembly as <c>Store/catalog.json</c>, so the tool and the tests read
@@ -36,7 +36,8 @@ public sealed partial class ModelCatalog
     /// <param name="utf8Json">The catalog, as UTF-8 JSON.</param>
     /// <returns>The catalog.</returns>
     /// <exception cref="InvalidDataException">
-    /// The JSON is malformed, or an entry is not well formed, or two entries share a reference.
+    /// The JSON is malformed, an entry is not well formed, two entries share a reference, or a derived model does
+    /// not derive from a model of the catalog that is downloaded.
     /// </exception>
     public static ModelCatalog Load(Stream utf8Json)
     {
@@ -64,6 +65,17 @@ public sealed partial class ModelCatalog
             if (!references.Add(entry.Reference))
             {
                 throw new InvalidDataException($"The model catalog lists {entry.Reference} more than once.");
+            }
+        }
+
+        foreach (var entry in document.Models.Where(model => model.IsDerived))
+        {
+            var origin = document.Models.FirstOrDefault(model => model.Reference.ToString() == entry.DerivedFrom);
+            if (origin is null || origin.IsDerived)
+            {
+                throw new InvalidDataException(
+                    $"The model catalog entry {entry.Reference} is not valid: it derives from {entry.DerivedFrom}, " +
+                    $"{(origin is null ? "which is not in the catalog" : "which is derived too")}.");
             }
         }
 
@@ -145,9 +157,15 @@ public sealed partial class ModelCatalog
         string? problem =
             !ModelReference.IsValidPart(entry.Name) ? $"its name '{entry.Name}' is not valid" :
             !ModelReference.IsValidPart(entry.Tag) ? $"its tag '{entry.Tag}' is not valid" :
-            !RepositoryPattern().IsMatch(entry.Repository) ? $"its repository '{entry.Repository}' is not <owner>/<name>" :
-            !RevisionPattern().IsMatch(entry.Revision) ? "its revision is not 40 lowercase hexadecimal digits" :
-            !FileNamePattern().IsMatch(entry.FileName) ? $"its file '{entry.FileName}' is not a file name at the root of the repository" :
+            entry.IsDerived == (entry.Repository is not null || entry.Revision is not null)
+                ? "it needs one origin: either a repository and a revision, or the model it is derived from" :
+            entry.IsDerived && !ModelReference.TryParse(entry.DerivedFrom, out _)
+                ? $"the model it is derived from, '{entry.DerivedFrom}', is not a <name>:<tag> reference" :
+            !entry.IsDerived && !RepositoryPattern().IsMatch(entry.Repository ?? string.Empty)
+                ? $"its repository '{entry.Repository}' is not <owner>/<name>" :
+            !entry.IsDerived && !RevisionPattern().IsMatch(entry.Revision ?? string.Empty)
+                ? "its revision is not 40 lowercase hexadecimal digits" :
+            !FileNamePattern().IsMatch(entry.FileName) ? $"its file '{entry.FileName}' is not a plain file name" :
             entry.Size <= 0 ? "its size is not positive" :
             !Sha256Pattern().IsMatch(entry.Sha256) ? "its SHA-256 is not 64 lowercase hexadecimal digits" :
             null;

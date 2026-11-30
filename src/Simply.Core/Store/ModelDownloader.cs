@@ -53,14 +53,18 @@ public sealed class ModelDownloader : IDisposable
     /// Makes sure a model is in the models directory with the size and the SHA-256 of the catalog, downloading it
     /// if it is missing or damaged and resuming a partial download if there is one.
     /// </summary>
+    /// <remarks>
+    /// A derived model is only verified: it is never downloaded nor replaced, because llama.cpp generates it.
+    /// When it is missing or damaged, the exception explains how to generate it.
+    /// </remarks>
     /// <param name="entry">The model.</param>
     /// <param name="store">The models directory, which is created if it does not exist.</param>
     /// <param name="progress">Receives the progress of the verification and of the download, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">Cancels the pull. A partial download stays on disk to be resumed.</param>
     /// <returns>Whether the model was already there, has been downloaded or has replaced a damaged file.</returns>
     /// <exception cref="ModelStoreException">
-    /// The download failed or does not match the catalog. The message says what happened and whether running the
-    /// pull again resumes it.
+    /// The download failed or does not match the catalog, or a derived model is missing or damaged. The message
+    /// says what happened and how to fix it.
     /// </exception>
     /// <exception cref="OperationCanceledException">The pull was cancelled.</exception>
     public async Task<DownloadOutcome> PullAsync(
@@ -79,10 +83,17 @@ public sealed class ModelDownloader : IDisposable
             return DownloadOutcome.UpToDate;
         }
 
+        if (entry.DownloadUri is not { } uri)
+        {
+            throw new ModelStoreException(present
+                ? $"{entry.Reference} does not match the catalog, and simply pull does not replace a derived model. {entry.HowToObtain}"
+                : $"{entry.Reference} is not in {store.DirectoryPath}, and simply pull does not download a derived model. {entry.HowToObtain}");
+        }
+
         Directory.CreateDirectory(store.DirectoryPath);
         try
         {
-            await DownloadAsync(entry, path, store.GetPartialPath(entry), progress, cancellationToken).ConfigureAwait(false);
+            await DownloadAsync(entry, uri, path, store.GetPartialPath(entry), progress, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -102,7 +113,7 @@ public sealed class ModelDownloader : IDisposable
     public void Dispose() => _client.Dispose();
 
     private async Task DownloadAsync(
-        ModelEntry entry, string path, string partialPath, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken)
+        ModelEntry entry, Uri uri, string path, string partialPath, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long received = await ResumeAsync(partialPath, entry, hash, progress, cancellationToken).ConfigureAwait(false);
@@ -110,7 +121,7 @@ public sealed class ModelDownloader : IDisposable
 
         if (received < entry.Size)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, entry.DownloadUri);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             if (received > 0)
             {
                 request.Headers.Range = new RangeHeaderValue(received, null);
@@ -123,7 +134,7 @@ public sealed class ModelDownloader : IDisposable
             {
                 throw new ModelStoreException(
                     $"The download of {entry.Reference} failed: the server answered {(int)response.StatusCode} " +
-                    $"({response.ReasonPhrase}) for {entry.DownloadUri}.");
+                    $"({response.ReasonPhrase}) for {uri}.");
             }
 
             if (received > 0 && response.StatusCode != HttpStatusCode.PartialContent)
@@ -143,7 +154,7 @@ public sealed class ModelDownloader : IDisposable
                 File.Delete(partialPath);
                 throw new ModelStoreException(
                     $"The server sends {received + length} bytes for {entry.Reference}, but the catalog expects {entry.Size}: " +
-                    $"the file at {entry.DownloadUri} does not match the catalog.");
+                    $"the file at {uri} does not match the catalog.");
             }
 
             progress?.Report(new DownloadProgress(DownloadPhase.Downloading, received, entry.Size));

@@ -48,7 +48,7 @@ public class ModelReferenceTests
         var exception = Assert.Throws<ModelStoreException>(() => ModelCatalog.Default.Find("qwen2.5-0.5b-instruct:q2_k"));
 
         Assert.Contains("q2_k", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("f16, q8_0, q4_0", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("f32, f16, q8_0, q4_0", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class ModelReferenceTests
         var exception = Assert.Throws<ModelStoreException>(() => ModelCatalog.Default.Find("qwen2.5-0.5b-instruct"));
 
         Assert.Contains("no tag", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("f16, q8_0, q4_0", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("f32, f16, q8_0, q4_0", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
