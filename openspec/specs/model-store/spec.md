@@ -7,18 +7,18 @@ Define el catálogo de modelos de referencia de Simply, cómo se descargan y ver
 ## Requirements
 
 ### Requirement: Versioned model catalog
-El repositorio SHALL contener un catálogo de modelos en el que cada entrada, identificada como `<nombre>:<etiqueta>`, fija el repositorio de Hugging Face, la revisión (un commit concreto), el fichero, su tamaño en bytes y su SHA-256.
+El repositorio SHALL contener un catálogo de modelos en el que cada entrada, identificada como `<nombre>:<etiqueta>`, fija su origen, el fichero, su tamaño en bytes y su SHA-256. El origen MUST ser uno solo: el repositorio de Hugging Face y la revisión (un commit concreto) de la que se descarga, o el modelo del catálogo del que se deriva con el oráculo de referencia.
 
 #### Scenario: Initial catalog
 - **WHEN** se ejecuta `simply list`
-- **THEN** la salida incluye `qwen2.5-0.5b-instruct:f16`, `qwen2.5-0.5b-instruct:q8_0`, `qwen2.5-0.5b-instruct:q4_0` y `stories260k:f32`, cada uno con su tamaño
+- **THEN** la salida incluye `qwen2.5-0.5b-instruct:f32`, `qwen2.5-0.5b-instruct:f16`, `qwen2.5-0.5b-instruct:q8_0`, `qwen2.5-0.5b-instruct:q4_0` y `stories260k:f32`, cada uno con su tamaño
 
 #### Scenario: Well-formed entries
 - **WHEN** se carga el catálogo
-- **THEN** cada entrada tiene una revisión de 40 caracteres hexadecimales, un SHA-256 de 64, un tamaño positivo y un `<nombre>:<etiqueta>` único
+- **THEN** cada entrada tiene un SHA-256 de 64 caracteres hexadecimales, un tamaño positivo, un `<nombre>:<etiqueta>` único y un solo origen: una revisión de 40 caracteres hexadecimales, o un modelo del catálogo que se descarga
 
 ### Requirement: Verified download
-`simply pull <nombre>:<etiqueta>` SHALL descargar el fichero de la revisión fijada y MUST comprobar su tamaño y su SHA-256 antes de darlo por bueno. Un fichero que no coincide MUST NOT quedar en su ubicación final, y el comando MUST terminar con un código de salida distinto de `0`.
+`simply pull <nombre>:<etiqueta>` SHALL descargar el fichero de la revisión fijada de un modelo descargable y MUST comprobar su tamaño y su SHA-256 antes de darlo por bueno. Un fichero que no coincide MUST NOT quedar en su ubicación final, y el comando MUST terminar con un código de salida distinto de `0`.
 
 #### Scenario: Successful download
 - **WHEN** se ejecuta `simply pull stories260k:f32` sin el modelo en disco
@@ -34,17 +34,17 @@ El repositorio SHALL contener un catálogo de modelos en el que cada entrada, id
 
 #### Scenario: Whole catalog
 - **WHEN** se ejecuta `simply pull --all`
-- **THEN** se descargan y verifican todos los modelos del catálogo que no estén ya en disco
+- **THEN** se descargan y verifican todos los modelos descargables del catálogo que no estén ya en disco
 
 ### Requirement: Idempotent and resumable downloads
-`simply pull` SHALL comprobar un fichero ya presente y no volver a descargarlo si es válido, SHALL sustituirlo si está dañado y SHALL reanudar una descarga interrumpida a partir de lo ya descargado.
+`simply pull` SHALL comprobar un fichero ya presente y no volver a descargarlo si es válido. Para un modelo descargable, SHALL además sustituirlo si está dañado y SHALL reanudar una descarga interrumpida a partir de lo ya descargado.
 
 #### Scenario: Model already present
 - **WHEN** se ejecuta `simply pull qwen2.5-0.5b-instruct:q4_0` con ese modelo ya descargado y válido
 - **THEN** el comando lo verifica, indica que está al día sin descargar nada y termina con código de salida `0`
 
 #### Scenario: Damaged model
-- **WHEN** el fichero presente no tiene el tamaño o el SHA-256 del catálogo
+- **WHEN** el fichero presente de un modelo descargable no tiene el tamaño o el SHA-256 del catálogo
 - **THEN** el comando lo descarga de nuevo y lo sustituye por el correcto
 
 #### Scenario: Interrupted download
@@ -60,7 +60,7 @@ El repositorio SHALL contener un catálogo de modelos en el que cada entrada, id
 
 #### Scenario: Damaged model
 - **WHEN** un modelo descargado tiene el tamaño del catálogo pero no su SHA-256
-- **THEN** `simply list --verify` lo marca como dañado, indica el comando `simply pull` que lo descarga de nuevo y termina con un código de salida distinto de `0`
+- **THEN** `simply list --verify` lo marca como dañado, indica cómo obtenerlo de nuevo (el comando `simply pull` que lo descarga o, si es un modelo derivado, el script que lo genera) y termina con un código de salida distinto de `0`
 
 ### Requirement: Models directory
 Los modelos SHALL guardarse en `artifacts/models/` del clon del repositorio. El clon es el que contiene el ejecutable o, si no lo hay, la carpeta actual; en ambos casos se reconoce por su `Simply.slnx`. La variable de entorno `SIMPLY_MODELS_DIR` MUST tener prioridad. Si no hay clon ni variable, la herramienta SHALL explicar cómo indicarlo y terminar con un código de salida distinto de `0`.
@@ -86,4 +86,23 @@ La herramienta y los tests SHALL poder obtener la ruta de un modelo por su `<nom
 
 #### Scenario: Model not downloaded
 - **WHEN** un test pide un modelo que no está descargado
-- **THEN** recibe un mensaje que indica el comando `simply pull` que lo descarga
+- **THEN** recibe un mensaje que indica cómo obtenerlo: el comando `simply pull` que lo descarga o, si es un modelo derivado, el script que lo genera
+
+### Requirement: Derived models
+Un modelo derivado SHALL figurar en el catálogo con el modelo del que se deriva en lugar de un repositorio. `simply pull` MUST NOT descargarlo ni generarlo: lo verifica si está en disco y, si falta o no coincide con el catálogo, indica de qué modelo se deriva y el script que lo genera, y termina con un código de salida distinto de `0`.
+
+#### Scenario: Derived model on disk
+- **WHEN** se ejecuta `simply pull qwen2.5-0.5b-instruct:f32` con ese modelo ya generado y válido
+- **THEN** el comando lo verifica, indica que está al día y termina con código de salida `0`
+
+#### Scenario: Derived model missing
+- **WHEN** se ejecuta `simply pull qwen2.5-0.5b-instruct:f32` sin ese modelo en disco
+- **THEN** el comando indica que se deriva de `qwen2.5-0.5b-instruct:f16` y que lo genera `eng/llama.cpp/derive-models.sh`, no descarga nada y termina con un código de salida distinto de `0`
+
+#### Scenario: Damaged derived model
+- **WHEN** el modelo derivado en disco no tiene el tamaño o el SHA-256 del catálogo
+- **THEN** `simply pull` lo indica junto con el script que lo genera de nuevo, no lo sustituye y termina con un código de salida distinto de `0`
+
+#### Scenario: Whole catalog without the derived model
+- **WHEN** se ejecuta `simply pull --all` sin el modelo derivado en disco
+- **THEN** se descargan y verifican los demás modelos, se indica cómo generar el derivado y el comando termina con código de salida `0` si todo lo demás es correcto
