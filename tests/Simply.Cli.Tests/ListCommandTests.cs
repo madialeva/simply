@@ -48,6 +48,7 @@ public sealed class ListCommandTests : IDisposable
         Assert.Equal(
             [
                 "MODEL                            SIZE   STATUS",
+                "qwen2.5-0.5b-instruct:f32     2.53 GB   missing",
                 "qwen2.5-0.5b-instruct:f16     1.27 GB   missing",
                 "qwen2.5-0.5b-instruct:q8_0   675.7 MB   incomplete",
                 "qwen2.5-0.5b-instruct:q4_0   428.7 MB   missing",

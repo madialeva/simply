@@ -100,13 +100,15 @@ En la versión `fp16`, las matrices están en F16 y los vectores (normalizacione
 
 **Embeddings atados.** Qwen2.5-0.5B comparte la matriz de embeddings de entrada y la de salida (`tie_word_embeddings`), pero el GGUF oficial guarda `output.weight` aparte; por eso declara 630 M parámetros en vez de 494 M. El cargador debe usar `output.weight` si existe y `token_embd.weight` si no, que es lo que hace llama.cpp.
 
-**Versión F32 para la Fase 2.** Con un GGUF en F32 el motor mapea los pesos y calcula sobre ellos sin convertir nada, y llama.cpp puede usar exactamente el mismo fichero. `llama-quantize` admite F32 como tipo de salida (comprobado en su código; el comando no se ha ejecutado):
+**Versión F32 para la Fase 2.** Con un GGUF en F32 el motor mapea los pesos y calcula sobre ellos sin convertir nada, y llama.cpp puede usar exactamente el mismo fichero. No se publica: la genera `eng/llama.cpp/derive-models.sh` con el `llama-quantize` de la variante `cpu` del oráculo:
 
 ```bash
 llama-quantize qwen2.5-0.5b-instruct-fp16.gguf qwen2.5-0.5b-instruct-f32.gguf F32
 ```
 
-El resultado ocupa unos 2,5 GB.
+- **En el catálogo** figura como `qwen2.5-0.5b-instruct:f32`, derivada de `qwen2.5-0.5b-instruct:f16`, con su tamaño (2 526 617 440 bytes) y su SHA-256.
+- **El script** compila llama.cpp y descarga el F16 si hace falta, genera el F32 en un par de segundos y lo comprueba contra el catálogo.
+- **Es reproducible.** El resultado es idéntico byte a byte en cada ejecución y con el `llama-quantize` de las dos variantes, porque la conversión no escribe marcas de tiempo (comprobado).
 
 ### stories260K, un banco de pruebas mínimo (opcional)
 
@@ -129,12 +131,18 @@ Los modelos se descargan con `simply pull <nombre>:<etiqueta>`, donde la etiquet
 
 | Referencia | Fichero | Tamaño |
 |---|---|---|
+| `qwen2.5-0.5b-instruct:f32` | `qwen2.5-0.5b-instruct-f32.gguf` | 2,53 GB, derivado del F16 |
 | `qwen2.5-0.5b-instruct:f16` | `qwen2.5-0.5b-instruct-fp16.gguf` | 1,27 GB |
 | `qwen2.5-0.5b-instruct:q8_0` | `qwen2.5-0.5b-instruct-q8_0.gguf` | 676 MB |
 | `qwen2.5-0.5b-instruct:q4_0` | `qwen2.5-0.5b-instruct-q4_0.gguf` | 429 MB |
 | `stories260k:f32` | `stories260K-f32.gguf` | 1,2 MB |
 
-- **Catálogo.** Está en `src/Simply.Core/Store/catalog.json`, incrustado en `Simply.Core`. Fija para cada modelo el repositorio de Hugging Face, la revisión (un commit), el fichero, el tamaño y el SHA-256. Los modelos de la Fase 4 y la versión F32 derivada de Qwen se añadirán cuando hagan falta.
+- **Catálogo.** Está en `src/Simply.Core/Store/catalog.json`, incrustado en `Simply.Core`. Fija para cada modelo su origen, el fichero, el tamaño y el SHA-256. El origen es uno de dos:
+  - el repositorio de Hugging Face y la revisión (un commit) de la que se descarga;
+  - el modelo del catálogo del que se deriva con el oráculo, como la versión F32.
+
+  Los modelos de la Fase 4 se añadirán cuando hagan falta (#36).
+- **Modelos derivados.** `simply pull` no los descarga ni los genera: los verifica si están y, si no, indica que los genera `eng/llama.cpp/derive-models.sh`. `simply pull --all` se salta un derivado que no está en disco, sin fallar por ello.
 - **Verificación.** Una descarga solo se da por buena si coinciden el tamaño y el SHA-256. Un modelo ya presente solo se verifica: el F16 tarda 0,7 s, limitado por el SHA-256 (unos 1,8 GB/s) y no por el disco. Uno que no coincide se descarga de nuevo, y una descarga interrumpida se reanuda desde donde quedó.
 - **Ubicación.** Los modelos se guardan en `artifacts/models/` del clon, que git ignora, o en la carpeta de `SIMPLY_MODELS_DIR`. Los tests `RequiresModel` los encuentran por su nombre con `ModelStore`.
 
@@ -168,7 +176,7 @@ Estas órdenes se han ejecutado en este equipo con la variante `cpu` (comprobado
 bin=artifacts/llama.cpp/cpu/bin
 models=artifacts/models
 $bin/llama-tokenize -m $models/qwen2.5-0.5b-instruct-fp16.gguf -p "Hola mundo" --ids --log-disable
-$bin/llama-eval-callback -m $models/qwen2.5-0.5b-instruct-fp16.gguf -p "Hola mundo" -n 1
+$bin/llama-eval-callback -m $models/qwen2.5-0.5b-instruct-f32.gguf -p "Hola mundo" -n 1
 $bin/llama-completion -m $models/qwen2.5-0.5b-instruct-q4_0.gguf -p "La capital de Francia es" -n 16 --temp 0 -no-cnv
 $bin/llama-perplexity -m $models/qwen2.5-0.5b-instruct-q4_0.gguf -f texto.txt -c 128 --chunks 4
 $bin/llama-bench -m $models/qwen2.5-0.5b-instruct-q4_0.gguf

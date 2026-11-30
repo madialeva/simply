@@ -14,15 +14,15 @@
 
 ## 3. The F32 model
 
-- [ ] 3.1 Crear `eng/llama.cpp/derive-models.sh` según la decisión 6, generar `qwen2.5-0.5b-instruct-f32.gguf` y añadirlo a `catalog.json` con su tamaño y su SHA-256, con el orden `f32`, `f16`, `q8_0`, `q4_0`; actualizar los tests del catálogo y verificar `dotnet build Simply.slnx -warnaserror` y `dotnet test Simply.slnx`
-- [ ] 3.2 Verificar a mano:
+- [x] 3.1 Crear `eng/llama.cpp/derive-models.sh` según la decisión 6, generar `qwen2.5-0.5b-instruct-f32.gguf` y añadirlo a `catalog.json` con su tamaño y su SHA-256, con el orden `f32`, `f16`, `q8_0`, `q4_0`; actualizar los tests del catálogo y verificar `dotnet build Simply.slnx -warnaserror` y `dotnet test Simply.slnx`
+- [x] 3.2 Verificar a mano:
   - generar de nuevo el F32, también con el `llama-quantize` de la variante `cuda`, da el mismo SHA-256;
   - repetir el script con el F32 válido no lo regenera ni compila nada;
   - con un byte alterado, `simply pull qwen2.5-0.5b-instruct:f32` falla indicando el script, y el script lo regenera;
   - sin el F16 en disco, el script lo descarga antes de generar el F32;
   - `simply list --verify` verifica el F32, y `simply pull --all` sin él termina con `0` e indica cómo generarlo;
   - `llama-eval-callback` funciona con el F32.
-- [ ] 3.3 Documentar el modelo F32 y `derive-models.sh` en `README.md` (modelos y oráculo), en la hoja de ruta (la versión F32 y la tabla de descarga) y en `AGENTS.md` (modelos derivados); verificar `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
+- [x] 3.3 Documentar el modelo F32 y `derive-models.sh` en `README.md` (modelos y oráculo), en la hoja de ruta (la versión F32 y la tabla de descarga) y en `AGENTS.md` (modelos derivados); verificar `dotnet format Simply.slnx --verify-no-changes` y `openspec validate --all --strict`
 
 ## Workflow follow-up
 

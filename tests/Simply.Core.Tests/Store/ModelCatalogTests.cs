@@ -11,7 +11,7 @@ public class ModelCatalogTests
         var references = ModelCatalog.Default.Models.Select(model => model.Reference.ToString());
 
         Assert.Equal(
-            ["qwen2.5-0.5b-instruct:f16", "qwen2.5-0.5b-instruct:q8_0", "qwen2.5-0.5b-instruct:q4_0", "stories260k:f32"],
+            ["qwen2.5-0.5b-instruct:f32", "qwen2.5-0.5b-instruct:f16", "qwen2.5-0.5b-instruct:q8_0", "qwen2.5-0.5b-instruct:q4_0", "stories260k:f32"],
             references);
     }
 
@@ -22,11 +22,28 @@ public class ModelCatalogTests
 
         Assert.All(models, model =>
         {
-            Assert.Matches("^[0-9a-f]{40}$", model.Revision);
+            if (model.IsDerived)
+            {
+                Assert.Contains(models, origin => !origin.IsDerived && origin.Reference.ToString() == model.DerivedFrom);
+            }
+            else
+            {
+                Assert.Matches("^[0-9a-f]{40}$", model.Revision);
+            }
+
             Assert.Matches("^[0-9a-f]{64}$", model.Sha256);
             Assert.True(model.Size > 0);
         });
         Assert.Equal(models.Count, models.Select(model => model.Reference).Distinct().Count());
+    }
+
+    [Fact]
+    public void Default_F32IsDerivedFromF16()
+    {
+        var model = ModelCatalog.Default.Find("qwen2.5-0.5b-instruct:f32");
+
+        Assert.Equal("qwen2.5-0.5b-instruct:f16", model.DerivedFrom);
+        Assert.Equal("qwen2.5-0.5b-instruct-f32.gguf", model.FileName);
     }
 
     [Fact]

@@ -2,6 +2,14 @@
   "models": [
     {
       "name": "qwen2.5-0.5b-instruct",
+      "tag": "f32",
+      "derivedFrom": "qwen2.5-0.5b-instruct:f16",
+      "file": "qwen2.5-0.5b-instruct-f32.gguf",
+      "size": 2526617440,
+      "sha256": "5580787a2a366d26e4d7e468f601ff42917cb7e94da591f36cf30d22a73f6f5c"
+    },
+    {
+      "name": "qwen2.5-0.5b-instruct",
       "tag": "f16",
       "repository": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
       "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
