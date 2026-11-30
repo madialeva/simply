@@ -8,9 +8,9 @@
 
 ## 2. Derived models in the catalog
 
-- [ ] 2.1 Hacer opcional el origen de `ModelEntry` (`Repository`, `Revision` y `DerivedFrom`) y validarlo al cargar el catálogo según la decisión 5; probar en `Simply.Core.Tests` un derivado válido, uno con los dos orígenes, uno sin ninguno, uno que deriva de un modelo desconocido y uno que deriva de otro derivado
-- [ ] 2.2 Tratar los derivados en `ModelDownloader` (los verifica si están; si faltan o no coinciden, da un error con el modelo de origen y el script, sin ninguna petición HTTP) y centralizar cómo se obtiene un modelo para los mensajes de `ModelStore.GetDownloadedPath` y `simply list --verify`; probarlo en `Simply.Core.Tests` y `Simply.Cli.Tests`
-- [ ] 2.3 Hacer que `PullCommand` reciba el catálogo, el directorio y el descargador, y que `simply pull --all` indique cómo generar un derivado que falta sin fallar por ello; probar en `Simply.Cli.Tests` con un catálogo de prueba: `--all` con un derivado que falta (código `0`), `--all` con uno dañado (código `1`) y `pull` de un derivado que falta (código `1`); verificar `dotnet build Simply.slnx -warnaserror`, `dotnet test Simply.slnx` y `dotnet format Simply.slnx --verify-no-changes`
+- [x] 2.1 Hacer opcional el origen de `ModelEntry` (`Repository`, `Revision` y `DerivedFrom`) y validarlo al cargar el catálogo según la decisión 5; probar en `Simply.Core.Tests` un derivado válido, uno con los dos orígenes, uno sin ninguno, uno que deriva de un modelo desconocido y uno que deriva de otro derivado
+- [x] 2.2 Tratar los derivados en `ModelDownloader` (los verifica si están; si faltan o no coinciden, da un error con el modelo de origen y el script, sin ninguna petición HTTP) y centralizar cómo se obtiene un modelo para los mensajes de `ModelStore.GetDownloadedPath` y `simply list --verify`; probarlo en `Simply.Core.Tests` y `Simply.Cli.Tests`
+- [x] 2.3 Hacer que `PullCommand` reciba el catálogo, el directorio y el descargador, y que `simply pull --all` indique cómo generar un derivado que falta sin fallar por ello; probar en `Simply.Cli.Tests` con un catálogo de prueba: `--all` con un derivado que falta (código `0`), `--all` con uno dañado (código `1`) y `pull` de un derivado que falta (código `1`); verificar `dotnet build Simply.slnx -warnaserror`, `dotnet test Simply.slnx` y `dotnet format Simply.slnx --verify-no-changes`
 
 ## 3. The F32 model
 

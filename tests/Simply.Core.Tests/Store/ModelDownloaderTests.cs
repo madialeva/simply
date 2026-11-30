@@ -10,7 +10,7 @@ public sealed class ModelDownloaderTests : IDisposable
     private static readonly byte[] _content = CreateContent(3 * 1024 * 1024 + 123);
 
     private static readonly ModelEntry _model = new(
-        "tiny", "f32", "owner/repo", new string('a', 40), "tiny-f32.gguf", _content.Length, Convert.ToHexStringLower(SHA256.HashData(_content)));
+        "tiny", "f32", "tiny-f32.gguf", _content.Length, Convert.ToHexStringLower(SHA256.HashData(_content)), Repository: "owner/repo", Revision: new string('a', 40));
 
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("simply-download-tests-");
     private readonly ModelStore _store;
@@ -205,6 +205,54 @@ public sealed class ModelDownloaderTests : IDisposable
         Assert.False(File.Exists(_store.GetPath(_model)));
         Assert.False(File.Exists(_store.GetPartialPath(_model)));
     }
+
+    [Fact]
+    public async Task Pull_DerivedModelOnDisk_IsOnlyVerified()
+    {
+        var derived = Derived();
+        Directory.CreateDirectory(_store.DirectoryPath);
+        File.WriteAllBytes(_store.GetPath(derived), _content);
+
+        var outcome = await _downloader.PullAsync(derived, _store, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(DownloadOutcome.UpToDate, outcome);
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public async Task Pull_DerivedModelMissing_ExplainsHowToGenerateIt()
+    {
+        var derived = Derived();
+
+        var exception = await Assert.ThrowsAsync<ModelStoreException>(
+            () => _downloader.PullAsync(derived, _store, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Contains("derived from tiny:f16", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(ModelEntry.DeriveScript, exception.Message, StringComparison.Ordinal);
+        Assert.Empty(_server.Requests);
+        Assert.False(File.Exists(_store.GetPath(derived)));
+    }
+
+    [Fact]
+    public async Task Pull_DerivedModelDamaged_IsNotReplaced()
+    {
+        var derived = Derived();
+        byte[] damaged = (byte[])_content.Clone();
+        damaged[0] ^= 0xFF;
+        Directory.CreateDirectory(_store.DirectoryPath);
+        File.WriteAllBytes(_store.GetPath(derived), damaged);
+
+        var exception = await Assert.ThrowsAsync<ModelStoreException>(
+            () => _downloader.PullAsync(derived, _store, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Contains("does not match the catalog", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(ModelEntry.DeriveScript, exception.Message, StringComparison.Ordinal);
+        Assert.Empty(_server.Requests);
+        Assert.Equal(damaged, File.ReadAllBytes(_store.GetPath(derived)));
+    }
+
+    private static ModelEntry Derived() =>
+        _model with { FileName = "tiny-derived.gguf", Repository = null, Revision = null, DerivedFrom = "tiny:f16" };
 
     private void AssertDownloaded()
     {

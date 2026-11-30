@@ -83,7 +83,7 @@ public sealed class ListCommandTests : IDisposable
 
         Assert.Equal(1, exitCode);
         Assert.Equal(["verified", "damaged", "missing"], Statuses(output));
-        Assert.Contains("Run 'simply pull damaged:f32' to download it again.", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("damaged:f32 does not match the catalog. Run 'simply pull damaged:f32' to download it.", error.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("intact:f32 does not match", error.ToString(), StringComparison.Ordinal);
     }
 

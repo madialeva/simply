@@ -71,7 +71,7 @@ internal static class ListCommand
         CancellationToken cancellationToken)
     {
         var statuses = new string[catalog.Models.Count];
-        var damaged = new List<ModelReference>();
+        var damaged = new List<ModelEntry>();
         for (int i = 0; i < statuses.Length; i++)
         {
             var entry = catalog.Models[i];
@@ -99,15 +99,14 @@ internal static class ListCommand
             statuses[i] = valid ? "verified" : "damaged";
             if (!valid)
             {
-                damaged.Add(entry.Reference);
+                damaged.Add(entry);
             }
         }
 
         WriteTable(catalog, statuses, store, output);
-        foreach (var reference in damaged)
+        foreach (var entry in damaged)
         {
-            await error.WriteLineAsync(
-                $"{reference} does not match the catalog. Run 'simply pull {reference}' to download it again.").ConfigureAwait(false);
+            await error.WriteLineAsync($"{entry.Reference} does not match the catalog. {entry.HowToObtain}").ConfigureAwait(false);
         }
 
         return damaged.Count == 0 ? ExitCodes.Success : ExitCodes.Failure;

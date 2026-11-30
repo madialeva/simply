@@ -122,14 +122,15 @@ public sealed class ModelStore
     /// <param name="entry">The model.</param>
     /// <returns>The full path of its file.</returns>
     /// <exception cref="ModelStoreException">
-    /// The model is not downloaded. The message gives the <c>simply pull</c> command that downloads it.
+    /// The model is not downloaded. The message says how to obtain it: the <c>simply pull</c> command that downloads
+    /// it or, for a derived model, the script that generates it.
     /// </exception>
     public string GetDownloadedPath(ModelEntry entry)
     {
         if (GetState(entry) != ModelState.Downloaded)
         {
             throw new ModelStoreException(
-                $"{entry.Reference} is not downloaded to {DirectoryPath}. Run 'simply pull {entry.Reference}' to download it.");
+                $"{entry.Reference} is not in {DirectoryPath}. {entry.HowToObtain}");
         }
 
         return GetPath(entry);

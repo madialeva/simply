@@ -36,7 +36,7 @@ public class ModelCatalogTests
 
         Assert.Equal(
             "https://huggingface.co/ggml-org/test-model-stories260K/resolve/479896ec924af6d40fd419ab8f4d1eb2101de00d/stories260K-f32.gguf",
-            model.DownloadUri.ToString());
+            model.DownloadUri?.ToString());
     }
 
     [Fact]
@@ -45,7 +45,57 @@ public class ModelCatalogTests
         var catalog = Load(Entry());
 
         var model = Assert.Single(catalog.Models);
-        Assert.Equal(new ModelEntry("tiny", "f32", "owner/repo", new string('a', 40), "tiny-f32.gguf", 1024, new string('b', 64)), model);
+        Assert.Equal(
+            new ModelEntry("tiny", "f32", "tiny-f32.gguf", 1024, new string('b', 64), Repository: "owner/repo", Revision: new string('a', 40)),
+            model);
+        Assert.False(model.IsDerived);
+        Assert.Contains("simply pull tiny:f32", model.HowToObtain, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Load_DerivedModel_RecordsItsOrigin()
+    {
+        var catalog = Load(Entry(), Derived());
+
+        var model = catalog.Find("tiny:f16");
+        Assert.True(model.IsDerived);
+        Assert.Equal("tiny:f32", model.DerivedFrom);
+        Assert.Null(model.Repository);
+        Assert.Null(model.DownloadUri);
+        Assert.Contains("tiny:f32", model.HowToObtain, StringComparison.Ordinal);
+        Assert.Contains(ModelEntry.DeriveScript, model.HowToObtain, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("repository", "\"owner/repo\"")]
+    [InlineData("revision", "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"")]
+    [InlineData("derivedFrom", "\"tiny\"")]
+    public void Load_DerivedModelWithAnotherOriginOrBadReference_Throws(string property, string value)
+    {
+        Assert.Throws<InvalidDataException>(() => Load(Entry(), Derived((property, value))));
+    }
+
+    [Fact]
+    public void Load_ModelWithoutOrigin_Throws()
+    {
+        Assert.Throws<InvalidDataException>(() => Load(Entry(("repository", null), ("revision", null))));
+    }
+
+    [Fact]
+    public void Load_DerivedFromAnUnknownModel_Throws()
+    {
+        var exception = Assert.Throws<InvalidDataException>(() => Load(Derived()));
+
+        Assert.Contains("not in the catalog", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Load_DerivedFromAnotherDerivedModel_Throws()
+    {
+        var exception = Assert.Throws<InvalidDataException>(
+            () => Load(Entry(), Derived(), Derived(("tag", "\"q8_0\""), ("file", "\"tiny-q8_0.gguf\""), ("derivedFrom", "\"tiny:f16\""))));
+
+        Assert.Contains("derived too", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -93,7 +143,11 @@ public class ModelCatalogTests
         return ModelCatalog.Load(new MemoryStream(Encoding.UTF8.GetBytes(json)));
     }
 
-    private static string Entry(params (string Property, string Value)[] overrides)
+    private static string Derived(params (string Property, string? Value)[] overrides) =>
+        Entry([("tag", "\"f16\""), ("file", "\"tiny-f16.gguf\""), ("repository", null), ("revision", null), ("derivedFrom", "\"tiny:f32\""), .. overrides]);
+
+    // A null value removes the property.
+    private static string Entry(params (string Property, string? Value)[] overrides)
     {
         var properties = new Dictionary<string, string>
         {
@@ -107,7 +161,14 @@ public class ModelCatalogTests
         };
         foreach (var (property, value) in overrides)
         {
-            properties[property] = value;
+            if (value is null)
+            {
+                properties.Remove(property);
+            }
+            else
+            {
+                properties[property] = value;
+            }
         }
 
         return "{ " + string.Join(", ", properties.Select(pair => $"\"{pair.Key}\": {pair.Value}")) + " }";
