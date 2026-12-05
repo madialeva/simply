@@ -46,9 +46,11 @@ Production code only takes NuGet packages that provide generic infrastructure. P
 
 - Linux x64.
 - .NET 10 SDK; the exact version is pinned in `global.json`.
-- From Phase 3 on: CUDA Toolkit 13.x, an NVIDIA driver that supports it, and a GPU with compute capability 7.5 (Turing) or newer. Development happens on an RTX 3050 Laptop GPU (Ampere, 4 GB).
+- From Phase 3 on: CUDA Toolkit 13.5 or later, an NVIDIA driver from the 620 branch or later, and a GPU with compute capability 7.5 (Turing) or newer. Development happens on an RTX 3050 Laptop GPU (Ampere, 4 GB).
+  - The driver must match the toolkit: an older one still runs machine code built by CUDA 13.5, but it cannot load its PTX (`cuModuleLoad` fails with error 222, `CUDA_ERROR_UNSUPPORTED_PTX_VERSION`).
+  - On Oracle Linux 9, the 615 and 620 branches only come with the open kernel modules: use the `nvidia-driver:open-dkms` stream. The `latest-dkms` stream, with the closed modules, stops at the 610 branch, which supports up to CUDA 13.3.
 - About 2.4 GB of disk for the downloaded reference models, and 2.5 GB more for the F32 model derived with llama.cpp.
-- Optional, to build llama.cpp as the oracle: git, CMake 3.24 or later and GCC 14 (`gcc-toolset-14` on Oracle Linux 9), plus the CUDA Toolkit for its CUDA variant.
+- Optional, to build llama.cpp as the oracle: git, CMake 3.24 or later and GCC 16 (`gcc-toolset-16` on Oracle Linux 9), plus, for its CUDA variant, a CUDA Toolkit whose `nvcc` accepts GCC 16 (13.5 or later).
 - Optional: Node.js with the OpenSpec CLI for the spec workflow.
 
 ## Build and test
@@ -124,9 +126,10 @@ eng/llama.cpp/build.sh cpu   # only the CPU variant, without the CUDA Toolkit
 ```
 
 - **Version:** the script downloads only the pinned commit, and refuses to build if the tag no longer points to it.
-- **Compiler:** both variants are built with GCC 14, which is also the host compiler of `nvcc`; the `nvcc` of CUDA 13.3 rejects any GCC later than 15. If `gcc` and `g++` in the `PATH` are another major version, run `source /opt/rh/gcc-toolset-14/enable` first, or point `CC` and `CXX` to GCC 14.
+- **Compiler:** both variants are built with GCC 16, which is also the host compiler of `nvcc`. The `nvcc` of CUDA 13.5 accepts up to GCC 16, and the one of CUDA 13.3 only up to GCC 15; before building anything, the script checks that `nvcc` accepts it. If `gcc` and `g++` in the `PATH` are another major version, run `source /opt/rh/gcc-toolset-16/enable` first, or point `CC` and `CXX` to GCC 16.
+- **Compiler changes:** each variant records in `compilers.txt` the compilers it was configured with. When GCC or `nvcc` change, even behind the same path, the script builds that variant again from scratch.
 - **Tools:** only the ones the oracle uses: `llama-tokenize`, `llama-eval-callback`, `llama-completion`, `llama-perplexity`, `llama-bench` and `llama-quantize`.
-- **Time:** the CPU variant takes about a minute and the CUDA variant about ten minutes, on 12 threads. Running the script again only rebuilds what changed.
+- **Time:** the CPU variant takes about a minute and a half and the CUDA variant about ten minutes, on 12 threads. Running the script again only rebuilds what changed.
 
 The F32 version of Qwen2.5-0.5B-Instruct, which Phase 2 computes on, is not published.
 

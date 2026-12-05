@@ -7,8 +7,9 @@
 #        With no variant, it builds both.
 #
 # The compilers are gcc and g++ from the PATH, or CC and CXX, and must be of the major version that
-# version.env pins; g++ is also the host compiler of nvcc. Running it again neither downloads the sources
-# nor rebuilds what is up to date.
+# version.env pins; g++ is also the host compiler of nvcc, which must accept it. Each variant records in
+# compilers.txt the compilers it was configured with, and is built from scratch when they change. Running it
+# again with the same compilers neither downloads the sources nor rebuilds what is up to date.
 #
 # Exit codes: 0 when every variant is built, 1 when fetching or building fails, 2 when a prerequisite is
 # missing or on a usage error.
@@ -67,7 +68,32 @@ if [[ " ${variants[*]} " == *" cuda "* ]]; then
   fi
   [[ -n "$nvcc" ]] || fail 2 "The cuda variant needs the CUDA Toolkit 13: nvcc is neither in the PATH nor in /usr/local/cuda/bin.
 Build only the CPU variant with: $0 cpu"
+
+  # nvcc rejects the host compilers it does not support in crt/host_config.h, which preprocessing an empty
+  # CUDA file already reaches.
+  if ! nvcc_output="$("$nvcc" -ccbin "$cxx_compiler" -E -x cu /dev/null -o /dev/null 2>&1)"; then
+    cuda_version="$("$nvcc" --version | sed -n 's/.*release \([0-9.]*\),.*/\1/p')"
+    reason="$(grep -o -m 1 'unsupported GNU version![^!]*!' <<< "$nvcc_output" \
+      || grep -m 1 'error' <<< "$nvcc_output" || echo "${nvcc_output%%$'\n'*}")"
+    fail 2 "The nvcc of CUDA $cuda_version ($nvcc) does not accept GCC $gcc_version as its host compiler:
+  $reason
+Install a CUDA Toolkit whose nvcc accepts GCC $LLAMA_CPP_GCC, or build only the CPU variant with: $0 cpu"
+  fi
 fi
+
+# compiler_record <variant>: the compilers the variant is configured with, one per line, with the line of
+# their --version that names the exact build: the first one for GCC and the last one for nvcc.
+compiler_record() {
+  local c_version cxx_version nvcc_version
+  c_version="$("$c_compiler" --version)"
+  cxx_version="$("$cxx_compiler" --version)"
+  echo "gcc $c_compiler ${c_version%%$'\n'*}"
+  echo "g++ $cxx_compiler ${cxx_version%%$'\n'*}"
+  if [[ "$1" == cuda ]]; then
+    nvcc_version="$("$nvcc" --version)"
+    echo "nvcc $nvcc ${nvcc_version##*$'\n'}"
+  fi
+}
 
 generator=()
 if command -v ninja > /dev/null; then
@@ -94,6 +120,15 @@ fi
 
 for variant in "${variants[@]}"; do
   build="$output/$variant"
+
+  # A build configured with other compilers, or with no record of them, starts again from scratch: CMake does
+  # not notice another nvcc behind the same path, and the tools of a variant must come from a single compiler.
+  record="$(compiler_record "$variant")"
+  if [[ -d "$build" && "$(cat "$build/compilers.txt" 2> /dev/null || true)" != "$record" ]]; then
+    echo "The $variant variant in $build was configured with other compilers: building it from scratch."
+    rm -rf "$build"
+  fi
+
   options=(
     -DCMAKE_BUILD_TYPE=Release
     -DCMAKE_C_COMPILER="$c_compiler"
@@ -124,6 +159,8 @@ for variant in "${variants[@]}"; do
     tail -n 20 "$build/configure.log" >&2
     fail 1 "Configuring the $variant variant failed; the whole output is in $build/configure.log."
   fi
+  # Recorded once configured, so that an interrupted build goes on with the same compilers.
+  echo "$record" > "$build/compilers.txt"
   cmake --build "$build" --parallel --target "${tools[@]}" || fail 1 "Building the $variant variant failed."
   echo "The $variant variant of llama.cpp $LLAMA_CPP_TAG is in $build/bin ($((SECONDS - started)) s)."
 done

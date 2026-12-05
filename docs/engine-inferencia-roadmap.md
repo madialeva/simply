@@ -51,7 +51,7 @@ Cada fase se reparte en varios cambios de OpenSpec, y los criterios de su hito s
 | RAM | 64 GB; lectura medida de 27 GB/s con un hilo y 36,5 GB/s con 12 |
 | GPU | NVIDIA GeForce RTX 3050 Laptop: Ampere (`sm_86`), 16 multiprocesadores, L2 de 1,5 MiB |
 | VRAM | 4 GiB nominales y 3,68 GiB visibles para CUDA; pico teórico de 188 GB/s y lectura medida de 184 GB/s |
-| Software | .NET SDK 10.0.404; CUDA 13.3 con `nvcc`, cuBLAS, `nsys` y `ncu` |
+| Software | .NET SDK 10.0.404; CUDA 13.5 con `nvcc`, cuBLAS, `nsys` y `ncu`; driver 620.70.10 con los módulos abiertos (`nvidia-driver:open-dkms`); GCC 16.2.1 (`gcc-toolset-16`) |
 
 La lectura de RAM se midió sumando un búfer de 1 GiB con `TensorPrimitives.Sum`, repartido entre hilos dedicados. La de VRAM, con un kernel que lee 512 MiB en palabras de 16 bytes. Repetir ambas mediciones es el primer ejercicio de la Fase 0.
 
@@ -157,9 +157,10 @@ llama.cpp está fijado en `v1.1.0`, su última versión estable (26-11-2026). `e
 
 Detalles de la compilación:
 
-- **Compilador.** Las dos variantes se compilan con GCC 14, que también es el compilador anfitrión de `nvcc`. El `nvcc` de CUDA 13.3 rechaza cualquier GCC posterior a la 15 (comprobado).
+- **Compilador.** Las dos variantes se compilan con GCC 16, que también es el compilador anfitrión de `nvcc`. El `nvcc` de CUDA 13.5 admite hasta GCC 16, y el de CUDA 13.3 solo hasta la 15 (comprobado en `crt/host_config.h`). Antes de compilar nada, `build.sh` comprueba que `nvcc` lo admite preprocesando un `.cu` vacío.
+- **Cambio de compilador.** Cada variante guarda en `compilers.txt` con qué GCC y con qué `nvcc` se configuró. Si cambian, aunque sea la versión exacta o el `nvcc` que hay detrás de `/usr/local/cuda`, `build.sh` la compila de nuevo desde cero. CMake no detecta por sí solo otro `nvcc` en la misma ruta.
 - **Herramientas.** Solo se compilan las seis de la tabla. `llama-cli` queda fuera: en `v1.1.0` es un cliente de chat montado sobre el servidor, y `llama-completion` ya genera texto sin interacción.
-- **Tiempo.** Con 12 hilos, la variante `cpu` tarda en torno a un minuto y la `cuda`, unos diez. Ocupan 49 MB y 178 MB, y las fuentes, 237 MB.
+- **Tiempo.** Con 12 hilos y GCC 16, la variante `cpu` tarda en torno a un minuto y medio y la `cuda`, unos diez (90 s y 571 s medidos). Ocupan 50 MB y 181 MB, y las fuentes, 237 MB.
 
 | Herramienta | Para qué sirve |
 |---|---|
@@ -195,12 +196,12 @@ Qué se observó:
 
 Buenas prácticas:
 
-- **Versión fijada.** Cambiar la etiqueta, el commit o la versión mayor de GCC de `eng/llama.cpp/version.env` obliga a regenerar los fixtures y los modelos derivados. Es una decisión explícita, que no propone Dependabot.
+- **Versión fijada.** Cambiar la etiqueta, el commit o la versión mayor de GCC de `eng/llama.cpp/version.env` obliga a regenerar los fixtures y los modelos derivados. Es una decisión explícita, que no propone Dependabot. `build.sh` recompila solo las variantes, pero los fixtures y los modelos derivados hay que regenerarlos a mano. Al pasar de GCC 14 a GCC 16 (#38), el F32, los tokens, los 825 tensores de `llama-eval-callback` y la generación *greedy* salieron idénticos byte a byte.
 - **Dos compilaciones.** La variante `cpu` genera los fixtures numéricos sin que ninguna operación vaya a la GPU; la `cuda` sirve de referencia de rendimiento.
 - **Cabecera de los fixtures.** Cada fixture empieza con tres líneas que registran de dónde sale: la versión, el commit, la variante y el compilador de llama.cpp; el modelo con su SHA-256; y la orden, que cita el modelo por el nombre de su fichero. Por ejemplo:
 
   ```text
-  # llama.cpp v1.1.0 171527522610996f5f0acf12334e185156ca8f44 cpu gcc-14.2.1
+  # llama.cpp v1.1.0 171527522610996f5f0acf12334e185156ca8f44 cpu gcc-16.2.1
   # model qwen2.5-0.5b-instruct:f16 8e0ae26000627ed62de0e78e41860af70094558b9d2913385c842a6aa06cf3fc
   # command llama-tokenize -m qwen2.5-0.5b-instruct-fp16.gguf -p "Hola mundo" --ids
   ```
