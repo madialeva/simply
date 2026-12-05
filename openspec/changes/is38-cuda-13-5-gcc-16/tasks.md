@@ -22,8 +22,8 @@
 
 ## 2. Oracle checked on CUDA 13.5
 
-- [ ] 2.1 Regenerar el F32 según la decisión 5. Apartar `artifacts/models/qwen2.5-0.5b-instruct-f32.gguf` y ejecutar `eng/llama.cpp/derive-models.sh`. Verificar que termina con el código `0`, que el fichero tiene el tamaño y el SHA-256 del catálogo y que `catalog.json` no cambia; después, borrar la copia apartada.
-- [ ] 2.2 Repetir con la variante `cpu` las órdenes comprobadas de la hoja de ruta y verificar que se cumple lo que anota:
+- [x] 2.1 Regenerar el F32 según la decisión 5. Apartar `artifacts/models/qwen2.5-0.5b-instruct-f32.gguf` y ejecutar `eng/llama.cpp/derive-models.sh`. Verificar que termina con el código `0`, que el fichero tiene el tamaño y el SHA-256 del catálogo y que `catalog.json` no cambia; después, borrar la copia apartada.
+- [x] 2.2 Repetir con la variante `cpu` las órdenes comprobadas de la hoja de ruta y verificar que se cumple lo que anota:
   - «Hola mundo» da `[68012, 28352]`;
   - `llama-eval-callback` imprime 825 tensores;
   - `llama-completion --temp 0` repite el texto entre ejecuciones;
@@ -31,7 +31,7 @@
   - `--list-devices` no muestra ninguna GPU.
 
   Con la variante `cuda`, verificar que `llama-bench` muestra el backend `CUDA` para Qwen2.5-0.5B en F16 y Q4_0.
-- [ ] 2.3 Documentar CUDA 13.5 y su driver según la decisión 1:
+- [x] 2.3 Documentar CUDA 13.5 y su driver según la decisión 1:
   - **`README.md`:** en los requisitos, CUDA Toolkit 13.5 o posterior y un driver de la rama 620 o posterior; en Oracle Linux 9, los módulos abiertos (`nvidia-driver:open-dkms`), y por qué el driver es un requisito (PTX de CUDA 13.5).
   - **Hoja de ruta, tabla del equipo de referencia:** CUDA 13.5, el driver 620.70.10 con módulos abiertos y GCC 16.2.1 (`gcc-toolset-16`).
 

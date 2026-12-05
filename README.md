@@ -46,7 +46,9 @@ Production code only takes NuGet packages that provide generic infrastructure. P
 
 - Linux x64.
 - .NET 10 SDK; the exact version is pinned in `global.json`.
-- From Phase 3 on: CUDA Toolkit 13.x, an NVIDIA driver that supports it, and a GPU with compute capability 7.5 (Turing) or newer. Development happens on an RTX 3050 Laptop GPU (Ampere, 4 GB).
+- From Phase 3 on: CUDA Toolkit 13.5 or later, an NVIDIA driver from the 620 branch or later, and a GPU with compute capability 7.5 (Turing) or newer. Development happens on an RTX 3050 Laptop GPU (Ampere, 4 GB).
+  - The driver must match the toolkit: an older one still runs machine code built by CUDA 13.5, but it cannot load its PTX (`cuModuleLoad` fails with error 222, `CUDA_ERROR_UNSUPPORTED_PTX_VERSION`).
+  - On Oracle Linux 9, the 615 and 620 branches only come with the open kernel modules: use the `nvidia-driver:open-dkms` stream. The `latest-dkms` stream, with the closed modules, stops at the 610 branch, which supports up to CUDA 13.3.
 - About 2.4 GB of disk for the downloaded reference models, and 2.5 GB more for the F32 model derived with llama.cpp.
 - Optional, to build llama.cpp as the oracle: git, CMake 3.24 or later and GCC 16 (`gcc-toolset-16` on Oracle Linux 9), plus, for its CUDA variant, a CUDA Toolkit whose `nvcc` accepts GCC 16 (13.5 or later).
 - Optional: Node.js with the OpenSpec CLI for the spec workflow.
